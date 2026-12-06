@@ -329,8 +329,13 @@ contract PerpEngine {
         _closePosition(trader, marketId, pnl, fundingPayment, exitPrice);
 
         if (bonus > 0) {
-            // Route liquidation bonus through UBI fee splitter for systematic social impact
-            vault.transfer(trader, address(this), bonus);
+            // Route liquidation bonus through UBI fee splitter for systematic social impact.
+            // Same path as the trading fee in openPosition: debit the trader's vault
+            // balance, then move the real tokens out of the vault to this engine so the
+            // splitter's transferFrom can pull them. (A vault-internal transfer to this
+            // engine moved no tokens, so every liquidation with a bonus reverted.)
+            vault.debit(trader, bonus);
+            vault.flushFee(address(this), bonus);
 
             // Get goodDollar token for fee splitter interaction
             address goodDollarToken = IFeeSplitterPerp(feeSplitter).goodDollar();
