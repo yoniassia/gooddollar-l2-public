@@ -18,9 +18,16 @@ script/Deploy.s.sol ──writes──▶ deployments/<chainId>.json ──read 
 ```bash
 anvil --chain-id 42069
 # Anvil's well-known dev key #0: local only, never on a public network
-PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
-  forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+export PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+# optional: exercise every module against the fresh deploy
+forge script script/Smoke.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
 ```
+
+The deploy sends about 190 transactions and wires every module; the smoke
+script runs a fee split, swaps both ways, a perp round trip, lend
+supply/borrow/repay, a PSM swap, a CDP mint, a synthetic stock mint, a
+prediction buy, a yield-vault deposit and a UBI claim.
 
 On a fresh Anvil this reproduces the committed `deployments/42069.json`
 exactly (CI checks it). If you change the deploy script, redeploy to a fresh
@@ -50,7 +57,26 @@ For a real rollup locally (Anvil L1 + op-geth/op-node), see
 | `WETH_ADDRESS`, `USDC_ADDRESS` | unset | Existing tokens. Unset deploys open-mint mocks: testnet only. |
 | `SEED` | `true` | Seeds demo prices, liquidity and prediction markets. `false` for mainnet. |
 | `GD_INITIAL_SUPPLY` | 100M G$ | Minted to the deployer at genesis. |
+| `SWAP_ORACLE_KEEPER` | unset | Extra SwapPriceOracle keeper: the backend swap-oracle wallet. |
 | `UBI_RELAYER`, `UNISWAP_V4_POOL_MANAGER`, `L2_CROSS_DOMAIN_MESSENGER`, `L1_GOODDOLLAR_BRIDGE` | unset | Optional integrations; skipped when unset. |
+
+### What the deploy leaves for you
+
+- **Skipped unless configured:** `UBIFeeHook` (needs `UNISWAP_V4_POOL_MANAGER`)
+  and `GoodDollarBridgeL2` (needs `L2_CROSS_DOMAIN_MESSENGER`). Without the
+  bridge, MultiChainBridge's non-fast route to Ethereum reverts.
+- **SwapPriceOracle starts empty:** the swap-oracle keeper pushes the first
+  prices (a placeholder would trip its 25% deviation guard on the first real
+  update).
+- **With a separate `ADMIN`:** most roles move to it immediately. ADMIN must
+  call `acceptAdmin()` on PerpEngine, MarginVault, FundingRate, VaultFactory,
+  the three GoodVaults and AgentRegistry. The deployer stays admin of
+  UBIFeeSplitter, LiFiBridgeAggregator and SwapPriceOracle, and owner of the
+  three swap pools, because those contracts have no transfer function yet
+  (ADMIN is added as keeper where possible). Fix that in `src/` before mainnet.
+  The script prints these notes at the end of every run.
+- **Placeholder prices** (ETH $3,000, BTC $65,000, SOL $150, G$ $1) are
+  admin-set and seeded only with `SEED=true`.
 
 ## 2. Public testnet
 
