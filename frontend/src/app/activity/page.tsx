@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { DEVNET_RPC_URL, CONTRACTS as DEVNET_CONTRACTS } from '@/lib/devnet'
+import { zeroAddress } from 'viem'
+import { CONTRACTS as DEPLOYED_CONTRACTS } from '@/lib/devnet'
+import { CHAIN_ID, RPC_URL, explorerLink } from '@/lib/network'
 import { Skeleton } from '@/components/ui/skeleton'
-
-const RPC_URL = DEVNET_RPC_URL
 
 const TESTERS = [
   { name: 'Tester Alpha', role: 'Swaps & Lending', address: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', color: '#10b981', emoji: '🟢' },
@@ -12,9 +12,11 @@ const TESTERS = [
   { name: 'Tester Gamma', role: 'Stocks & Stress', address: '0x90F79bf6EB2c4f870365E785982E1f101E93b906', color: '#ef4444', emoji: '🔴' },
 ]
 
-// Reverse map: lowercase address → contract name, derived from canonical devnet config
+// Reverse map: lowercase address → contract name, from the active deployment
 const CONTRACTS: Record<string, string> = Object.fromEntries(
-  Object.entries(DEVNET_CONTRACTS).map(([name, addr]) => [(addr as string).toLowerCase(), name])
+  Object.entries(DEPLOYED_CONTRACTS)
+    .filter(([, addr]) => addr !== zeroAddress)
+    .map(([name, addr]) => [addr.toLowerCase(), name])
 )
 
 const TESTER_ADDRS = new Set(TESTERS.map(t => t.address.toLowerCase()))
@@ -198,7 +200,7 @@ export default function ActivityPage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Live Activity</h1>
           <p className="text-sm text-gray-400 mt-1">
-            Block #{currentBlock.toLocaleString()} • Chain 42069
+            Block #{currentBlock.toLocaleString()} • Chain {CHAIN_ID}
             {lastUpdate && <span> • Updated {lastUpdate.toLocaleTimeString()}</span>}
           </p>
         </div>
@@ -335,7 +337,7 @@ export default function ActivityPage() {
                         <div className="flex items-center gap-2 min-w-0">
                           <span className={`w-2 h-2 rounded-full flex-shrink-0 ${tx.status === 'success' ? 'bg-green-400' : tx.status === 'failed' ? 'bg-red-400' : 'bg-yellow-400'}`} />
                           <a
-                            href={`https://explorer.goodclaw.org/tx/${tx.hash}`}
+                            href={explorerLink('tx', tx.hash)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-xs font-mono text-goodgreen/80 hover:text-goodgreen truncate"

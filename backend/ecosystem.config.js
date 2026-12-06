@@ -1,9 +1,61 @@
+// PM2 config for the backend services.
+//
+// Contract addresses come from deployments/<CHAIN_ID>.json at the repo root
+// (written by script/Deploy.s.sol). Pick the network with environment
+// variables when starting PM2:
+//
+//   CHAIN_ID=42069 pm2 start ecosystem.config.js                 # local devnet (default)
+//   CHAIN_ID=<id> L2_RPC_URL=https://... OPERATOR_PRIVATE_KEY=0x... \
+//     EXPLORER_URL=https://... pm2 start ecosystem.config.js     # testnet / mainnet
+//
+// Any address variable already set in the environment wins over the file.
+const fs = require('fs');
+const path = require('path');
+
+const CHAIN_ID = process.env.CHAIN_ID || '42069';
+const DEVNET_CHAIN_IDS = new Set(['31337', '42069']);
+const IS_DEVNET = DEVNET_CHAIN_IDS.has(CHAIN_ID);
+
+const deploymentFile = path.join(__dirname, '..', 'deployments', `${CHAIN_ID}.json`);
+if (!fs.existsSync(deploymentFile)) {
+  throw new Error(`ecosystem.config.js: ${deploymentFile} not found. Deploy with script/Deploy.s.sol first.`);
+}
+const { contracts } = JSON.parse(fs.readFileSync(deploymentFile, 'utf8'));
+
+const RPC_URL = process.env.L2_RPC_URL || process.env.RPC_URL || (IS_DEVNET ? 'http://localhost:8545' : '');
+const OPERATOR_KEY = process.env.OPERATOR_PRIVATE_KEY || process.env.PRIVATE_KEY || '';
+if (!IS_DEVNET && (!RPC_URL || !OPERATOR_KEY)) {
+  // Several services fall back to Anvil's public dev key when no key is set:
+  // never let that happen on a real network.
+  throw new Error(`ecosystem.config.js: chain ${CHAIN_ID} needs L2_RPC_URL and OPERATOR_PRIVATE_KEY.`);
+}
+
+/** Address of a deployed contract, or '' when this network doesn't have it. */
+function addr(name) {
+  return contracts[name] || '';
+}
+
+/** env vars mapped from contract names; a value already in process.env wins. */
+function addresses(map) {
+  const out = {};
+  for (const [envVar, name] of Object.entries(map)) {
+    out[envVar] = process.env[envVar] || addr(name);
+  }
+  return out;
+}
+
+// Services read the RPC URL and key under two names each; set both.
 const BASE_ENV = {
-  L2_RPC_URL: 'http://localhost:8545',
-  OPERATOR_PRIVATE_KEY: process.env.OPERATOR_PRIVATE_KEY || '',
-  GDT_ADDRESS: '0x8f86403a4de0bb5791fa46b8e795c547942fe4cf',
-  UBI_FEE_SPLITTER: '0x809d550fca64d94bd9f66e60752a544199cfac3d',
-  CHAIN_ID: '42069',
+  CHAIN_ID,
+  L2_RPC_URL: RPC_URL,
+  RPC_URL,
+  OPERATOR_PRIVATE_KEY: OPERATOR_KEY,
+  PRIVATE_KEY: OPERATOR_KEY,
+  ...(process.env.EXPLORER_URL ? { EXPLORER_URL: process.env.EXPLORER_URL } : {}),
+  ...addresses({
+    GDT_ADDRESS: 'GoodDollarToken',
+    UBI_FEE_SPLITTER: 'UBIFeeSplitter',
+  }),
 };
 
 module.exports = {
@@ -13,10 +65,12 @@ module.exports = {
       script: 'swap-oracle/dist/index.js',
       cwd: __dirname,
       env: { ...BASE_ENV,
-        SWAP_ORACLE_ADDRESS: '0x19ceccd6942ad38562ee10bafd44776ceb67e923',
-        GDOLLAR_ADDRESS: '0x8f86403a4de0bb5791fa46b8e795c547942fe4cf',
-        WETH_ADDRESS: '0xcd8a1c3ba11cf5ecfa6267617243239504a98d90',
-        USDC_ADDRESS: '0xb7278a61aa25c888815afc32ad3cc52ff24fe575',
+        ...addresses({
+          SWAP_ORACLE_ADDRESS: 'SwapPriceOracle',
+          GDOLLAR_ADDRESS: 'GoodDollarToken',
+          WETH_ADDRESS: 'MockWETH',
+          USDC_ADDRESS: 'MockUSDC',
+        }),
         UPDATE_INTERVAL_MS: '60000',
       },
     },
@@ -25,9 +79,11 @@ module.exports = {
       script: 'stocks-keeper/dist/index.js',
       cwd: __dirname,
       env: { ...BASE_ENV,
-        PRICE_ORACLE_ADDRESS: '0x5067457698fd6fa1c6964e416b3f42713513b3dd',
-        SYNTHETIC_FACTORY: '0xfaaddc93baf78e89dcf37ba67943e1be8f37bb8c',
-        COLLATERAL_VAULT: '0x276c216d241856199a83bf27b2286659e5b877d3',
+        ...addresses({
+          PRICE_ORACLE_ADDRESS: 'StocksPriceOracle',
+          SYNTHETIC_FACTORY: 'SyntheticAssetFactory',
+          COLLATERAL_VAULT: 'CollateralVault',
+        }),
       },
     },
     {
@@ -35,13 +91,15 @@ module.exports = {
       script: 'activity-reporter/dist/index.js',
       cwd: __dirname,
       env: { ...BASE_ENV,
-        AGENT_REGISTRY: '0x8a791620dd6260079bf849dc5567adc3f2fdc318',
-        SWAP_ROUTER: '0x922d6956c99e12dfeb3224dea977d0939758a1fe',
-        PERP_ENGINE: '0x172076e0166d1f9cc711c77adf8488051744980c',
-        LEND_POOL: '0xcbeaf3bde82155f56486fb5a1072cb8baaf547cc',
-        MARKET_FACTORY: '0x02df3a3f960393f5b349e40a599feda91a7cc1a7',
-        COLLATERAL_VAULT: '0x276c216d241856199a83bf27b2286659e5b877d3',
-        VAULT_FACTORY: '0x66f625b8c4c635af8b74ece2d7ed0d58b4af3c3d',
+        ...addresses({
+          AGENT_REGISTRY: 'AgentRegistry',
+          SWAP_ROUTER: 'GoodSwapRouter',
+          PERP_ENGINE: 'PerpEngine',
+          LEND_POOL: 'GoodLendPool',
+          MARKET_FACTORY: 'MarketFactory',
+          COLLATERAL_VAULT: 'CollateralVault',
+          VAULT_FACTORY: 'VaultFactory',
+        }),
       },
     },
     {
@@ -49,7 +107,10 @@ module.exports = {
       script: 'bridge-keeper/dist/index.js',
       cwd: __dirname,
       env: { ...BASE_ENV,
-        BRIDGE_ADDRESS: '0xd42912755319665397ff090fbb63b1a31ae87cee',
+        ...addresses({
+          LIFI_AGGREGATOR_ADDRESS: 'LiFiBridgeAggregator',
+          MULTI_CHAIN_BRIDGE_ADDRESS: 'MultiChainBridge',
+        }),
       },
     },
     {
@@ -57,8 +118,10 @@ module.exports = {
       script: 'harvest-keeper/dist/index.js',
       cwd: __dirname,
       env: { ...BASE_ENV,
-        LEND_POOL: '0xcbeaf3bde82155f56486fb5a1072cb8baaf547cc',
-        VAULT_FACTORY: '0x66f625b8c4c635af8b74ece2d7ed0d58b4af3c3d',
+        ...addresses({
+          LEND_POOL: 'GoodLendPool',
+          VAULT_FACTORY: 'VaultFactory',
+        }),
       },
     },
     {
@@ -72,9 +135,14 @@ module.exports = {
       script: 'liquidator/dist/index.js',
       cwd: __dirname,
       env: { ...BASE_ENV,
-        PERP_ENGINE: '0x172076e0166d1f9cc711c77adf8488051744980c',
-        LEND_POOL: '0xcbeaf3bde82155f56486fb5a1072cb8baaf547cc',
-        VAULT_MANAGER: '0xe039608e695d21ab11675ebba00261a0e750526c',
+        ...addresses({
+          PERP_ENGINE: 'PerpEngine',
+          LEND_POOL: 'GoodLendPool',
+          GOODLEND_POOL: 'GoodLendPool',
+          GOODLEND_ORACLE: 'GoodLendPriceOracle',
+          VAULT_MANAGER: 'VaultManager',
+          GUSD: 'gUSD',
+        }),
       },
     },
     {
@@ -88,8 +156,13 @@ module.exports = {
       script: 'revenue-tracker/dist/index.js',
       cwd: __dirname,
       env: { ...BASE_ENV,
-        UBI_REVENUE_TRACKER: '0xfd6f7a6a5c21a3f503ebae7a473639974379c351',
-        UBI_FEE_SPLITTER: '0x809d550fca64d94bd9f66e60752a544199cfac3d',
+        ...addresses({
+          UBI_REVENUE_TRACKER: 'UBIRevenueTracker',
+          UBI_FEE_SPLITTER: 'UBIFeeSplitter',
+          SWAP_POOL_GD_USDC: 'SwapPoolGdUsdc',
+          SWAP_POOL_GD_WETH: 'SwapPoolGdWeth',
+          SWAP_POOL_WETH_USDC: 'SwapPoolWethUsdc',
+        }),
       },
     },
     {
@@ -97,8 +170,8 @@ module.exports = {
       script: 'rpc-balancer/dist/index.js',
       cwd: __dirname,
       env: { ...BASE_ENV,
-        PORT: '8547',
-        UPSTREAM_RPCS: 'http://localhost:8545',
+        RPC_BALANCER_PORT: '8547',
+        RPC_PRIMARY: process.env.RPC_PRIMARY || RPC_URL,
       },
     },
   ],

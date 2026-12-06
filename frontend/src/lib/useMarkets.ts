@@ -2,7 +2,7 @@
 
 /**
  * useMarkets — wagmi hooks for reading on-chain prediction markets
- * from the MarketFactory contract (chain 42069).
+ * from the MarketFactory contract on the active chain.
  *
  * Provides:
  *   - useMarketCount(): number of markets on-chain

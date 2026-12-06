@@ -5,7 +5,7 @@ import {
   type Address,
 } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { ADDRESSES, CHAIN_CONFIG } from './addresses'
+import { CHAIN_CONFIG, DEFAULT_CHAIN_ID, getAddresses, getChainConfig, type Addresses } from './addresses'
 import {
   ERC20ABI,
   PerpEngineABI,
@@ -20,22 +20,34 @@ import {
   GoodVaultABI,
 } from './abis'
 
-/** GoodDollar L2 chain definition for viem */
-export const gooddollarL2 = {
-  id: CHAIN_CONFIG.id,
-  name: CHAIN_CONFIG.name,
-  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: {
-    default: { http: [CHAIN_CONFIG.rpcUrl] },
-  },
-  blockExplorers: {
-    default: { name: 'Blockscout', url: CHAIN_CONFIG.explorerUrl },
-  },
-} as const
+/** viem chain definition for a GoodDollar L2 network. */
+export function defineGoodDollarChain(id: number, name: string, rpcUrl: string, explorerUrl = '') {
+  return {
+    id,
+    name,
+    nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: {
+      default: { http: [rpcUrl] },
+    },
+    ...(explorerUrl ? { blockExplorers: { default: { name: 'Explorer', url: explorerUrl } } } : {}),
+  } as const
+}
+
+/** The default chain (the local devnet) for viem. */
+export const gooddollarL2 = defineGoodDollarChain(
+  CHAIN_CONFIG.id,
+  CHAIN_CONFIG.name,
+  CHAIN_CONFIG.rpcUrl,
+  CHAIN_CONFIG.explorerUrl,
+)
 
 export interface GoodDollarSDKConfig {
-  /** RPC URL (default: http://localhost:8545) */
+  /** Chain to use (default: 42069, the local devnet). Picks its bundled addresses. */
+  chainId?: number
+  /** RPC URL (default: the chain's known RPC, http://localhost:8545 for the devnet) */
   rpcUrl?: string
+  /** Contract addresses, overriding the bundled deployment (required for an unknown chain) */
+  addresses?: Partial<Addresses>
   /** Private key for write operations (hex with 0x prefix) */
   privateKey?: `0x${string}`
 }
@@ -55,6 +67,10 @@ export class GoodDollarSDK {
   public readonly walletClient: any
   /** Account derived from private key (null in read-only mode) */
   public readonly account: any
+  /** Chain this SDK instance talks to */
+  public readonly chainId: number
+  /** Contract addresses on that chain */
+  public readonly addresses: Addresses
 
   public readonly swap: SwapModule
   public readonly perps: PerpsModule
@@ -65,18 +81,30 @@ export class GoodDollarSDK {
   public readonly yield: YieldModule
 
   constructor(config: GoodDollarSDKConfig = {}) {
-    const rpcUrl = config.rpcUrl ?? CHAIN_CONFIG.rpcUrl
+    this.chainId = config.chainId ?? DEFAULT_CHAIN_ID
+    const known = getChainConfig(this.chainId)
+    const rpcUrl = config.rpcUrl ?? known?.rpcUrl
+    if (!rpcUrl) throw new Error(`No known RPC URL for chain ${this.chainId}: pass rpcUrl`)
+    this.addresses = config.addresses
+      ? ({ ...(known ? getAddresses(this.chainId) : {}), ...config.addresses } as Addresses)
+      : getAddresses(this.chainId)
+    const chain = defineGoodDollarChain(
+      this.chainId,
+      known?.name ?? `GoodDollar L2 (${this.chainId})`,
+      rpcUrl,
+      known?.explorerUrl,
+    )
     const transport = http(rpcUrl)
 
     this.publicClient = createPublicClient({
-      chain: gooddollarL2 as any,
+      chain: chain as any,
       transport,
     })
 
     if (config.privateKey) {
       this.account = privateKeyToAccount(config.privateKey)
       this.walletClient = createWalletClient({
-        chain: gooddollarL2 as any,
+        chain: chain as any,
         transport,
         account: this.account,
       })
@@ -118,7 +146,7 @@ export class GoodDollarSDK {
 
   /** Get balance of a known token by name */
   async getBalance(tokenName: 'GoodDollarToken' | 'MockUSDC' | 'MockWETH', address?: Address): Promise<bigint> {
-    return this.getTokenBalance(ADDRESSES[tokenName] as Address, address)
+    return this.getTokenBalance(this.addresses[tokenName], address)
   }
 
   /** Approve token spending */
@@ -146,7 +174,7 @@ class PerpsModule {
   async depositMargin(amount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.MarginVault as Address,
+      address: this.sdk.addresses.MarginVault as Address,
       abi: MarginVaultABI,
       functionName: 'deposit',
       args: [amount],
@@ -156,7 +184,7 @@ class PerpsModule {
   async openLong(marketId: bigint, size: bigint, minPrice = 0n): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.PerpEngine as Address,
+      address: this.sdk.addresses.PerpEngine as Address,
       abi: PerpEngineABI,
       functionName: 'openPosition',
       args: [marketId, size, true, minPrice],
@@ -166,7 +194,7 @@ class PerpsModule {
   async openShort(marketId: bigint, size: bigint, maxPrice = BigInt(2) ** BigInt(128)): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.PerpEngine as Address,
+      address: this.sdk.addresses.PerpEngine as Address,
       abi: PerpEngineABI,
       functionName: 'openPosition',
       args: [marketId, size, false, maxPrice],
@@ -176,7 +204,7 @@ class PerpsModule {
   async closePosition(marketId: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.PerpEngine as Address,
+      address: this.sdk.addresses.PerpEngine as Address,
       abi: PerpEngineABI,
       functionName: 'closePosition',
       args: [marketId],
@@ -185,7 +213,7 @@ class PerpsModule {
 
   async getPosition(marketId: bigint, user?: Address) {
     const result = await this.sdk.publicClient.readContract({
-      address: ADDRESSES.PerpEngine as Address,
+      address: this.sdk.addresses.PerpEngine as Address,
       abi: PerpEngineABI,
       functionName: 'positions',
       args: [user ?? this.sdk.address, marketId],
@@ -196,7 +224,7 @@ class PerpsModule {
 
   async getUnrealizedPnL(marketId: bigint, user?: Address): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.PerpEngine as Address,
+      address: this.sdk.addresses.PerpEngine as Address,
       abi: PerpEngineABI,
       functionName: 'unrealizedPnL',
       args: [user ?? this.sdk.address, marketId],
@@ -205,7 +233,7 @@ class PerpsModule {
 
   async getMarketCount(): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.PerpEngine as Address,
+      address: this.sdk.addresses.PerpEngine as Address,
       abi: PerpEngineABI,
       functionName: 'marketCount',
     })
@@ -213,7 +241,7 @@ class PerpsModule {
 
   async getMarginBalance(user?: Address): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.MarginVault as Address,
+      address: this.sdk.addresses.MarginVault as Address,
       abi: MarginVaultABI,
       functionName: 'balances',
       args: [user ?? this.sdk.address],
@@ -227,7 +255,7 @@ class PredictModule {
   async buy(marketId: bigint, isYES: boolean, amount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.MarketFactory as Address,
+      address: this.sdk.addresses.MarketFactory as Address,
       abi: MarketFactoryABI,
       functionName: 'buy',
       args: [marketId, isYES, amount],
@@ -237,7 +265,7 @@ class PredictModule {
   async redeem(marketId: bigint, amount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.MarketFactory as Address,
+      address: this.sdk.addresses.MarketFactory as Address,
       abi: MarketFactoryABI,
       functionName: 'redeem',
       args: [marketId, amount],
@@ -247,7 +275,7 @@ class PredictModule {
   async createMarket(question: string, endTime: bigint, resolver: Address): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.MarketFactory as Address,
+      address: this.sdk.addresses.MarketFactory as Address,
       abi: MarketFactoryABI,
       functionName: 'createMarket',
       args: [question, endTime, resolver],
@@ -256,7 +284,7 @@ class PredictModule {
 
   async getMarket(marketId: bigint) {
     const result = await this.sdk.publicClient.readContract({
-      address: ADDRESSES.MarketFactory as Address,
+      address: this.sdk.addresses.MarketFactory as Address,
       abi: MarketFactoryABI,
       functionName: 'getMarket',
       args: [marketId],
@@ -267,7 +295,7 @@ class PredictModule {
 
   async getMarketCount(): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.MarketFactory as Address,
+      address: this.sdk.addresses.MarketFactory as Address,
       abi: MarketFactoryABI,
       functionName: 'marketCount',
     })
@@ -275,7 +303,7 @@ class PredictModule {
 
   async getYesProbability(marketId: bigint): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.MarketFactory as Address,
+      address: this.sdk.addresses.MarketFactory as Address,
       abi: MarketFactoryABI,
       functionName: 'impliedProbabilityYES',
       args: [marketId],
@@ -289,7 +317,7 @@ class LendModule {
   async supply(asset: Address, amount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.GoodLendPool as Address,
+      address: this.sdk.addresses.GoodLendPool as Address,
       abi: GoodLendPoolABI,
       functionName: 'supply',
       args: [asset, amount],
@@ -299,7 +327,7 @@ class LendModule {
   async withdraw(asset: Address, amount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.GoodLendPool as Address,
+      address: this.sdk.addresses.GoodLendPool as Address,
       abi: GoodLendPoolABI,
       functionName: 'withdraw',
       args: [asset, amount],
@@ -309,7 +337,7 @@ class LendModule {
   async borrow(asset: Address, amount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.GoodLendPool as Address,
+      address: this.sdk.addresses.GoodLendPool as Address,
       abi: GoodLendPoolABI,
       functionName: 'borrow',
       args: [asset, amount],
@@ -319,7 +347,7 @@ class LendModule {
   async repay(asset: Address, amount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.GoodLendPool as Address,
+      address: this.sdk.addresses.GoodLendPool as Address,
       abi: GoodLendPoolABI,
       functionName: 'repay',
       args: [asset, amount],
@@ -328,7 +356,7 @@ class LendModule {
 
   async getAccountData(user?: Address) {
     const result = await this.sdk.publicClient.readContract({
-      address: ADDRESSES.GoodLendPool as Address,
+      address: this.sdk.addresses.GoodLendPool as Address,
       abi: GoodLendPoolABI,
       functionName: 'getUserAccountData',
       args: [user ?? this.sdk.address],
@@ -339,7 +367,7 @@ class LendModule {
 
   async getReserveData(asset: Address) {
     const result = await this.sdk.publicClient.readContract({
-      address: ADDRESSES.GoodLendPool as Address,
+      address: this.sdk.addresses.GoodLendPool as Address,
       abi: GoodLendPoolABI,
       functionName: 'getReserveData',
       args: [asset],
@@ -355,7 +383,7 @@ class StocksModule {
   async mint(ticker: string, collateralAmount: bigint, syntheticAmount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.CollateralVault as Address,
+      address: this.sdk.addresses.CollateralVault as Address,
       abi: CollateralVaultABI,
       functionName: 'depositAndMint',
       args: [ticker, collateralAmount, syntheticAmount],
@@ -365,7 +393,7 @@ class StocksModule {
   async burn(ticker: string, amount: bigint): Promise<`0x${string}`> {
     if (!this.sdk.walletClient) throw new Error('Read-only')
     return this.sdk.walletClient.writeContract({
-      address: ADDRESSES.CollateralVault as Address,
+      address: this.sdk.addresses.CollateralVault as Address,
       abi: CollateralVaultABI,
       functionName: 'burn',
       args: [ticker, amount],
@@ -374,7 +402,7 @@ class StocksModule {
 
   async getPosition(ticker: string, user?: Address) {
     const result = await this.sdk.publicClient.readContract({
-      address: ADDRESSES.CollateralVault as Address,
+      address: this.sdk.addresses.CollateralVault as Address,
       abi: CollateralVaultABI,
       functionName: 'getPosition',
       args: [user ?? this.sdk.address, ticker],
@@ -385,7 +413,7 @@ class StocksModule {
 
   async listTickers(): Promise<string[]> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.SyntheticAssetFactory as Address,
+      address: this.sdk.addresses.SyntheticAssetFactory as Address,
       abi: SyntheticAssetFactoryABI,
       functionName: 'allTickers',
     })
@@ -393,7 +421,7 @@ class StocksModule {
 
   async getTokenAddress(ticker: string): Promise<Address> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.SyntheticAssetFactory as Address,
+      address: this.sdk.addresses.SyntheticAssetFactory as Address,
       abi: SyntheticAssetFactoryABI,
       functionName: 'getAsset',
       args: [ticker],
@@ -406,7 +434,7 @@ class SwapModule {
 
   async getUBIFee(amount: bigint): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.UBIFeeHook as Address,
+      address: this.sdk.addresses.UBIFeeHook as Address,
       abi: UBIFeeHookABI,
       functionName: 'calculateUBIFee',
       args: [amount],
@@ -415,7 +443,7 @@ class SwapModule {
 
   async getTotalSwaps(): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.UBIFeeHook as Address,
+      address: this.sdk.addresses.UBIFeeHook as Address,
       abi: UBIFeeHookABI,
       functionName: 'totalSwapsProcessed',
     })
@@ -427,7 +455,7 @@ class UBIModule {
 
   async getTotalFees(token: Address): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.UBIFeeHook as Address,
+      address: this.sdk.addresses.UBIFeeHook as Address,
       abi: UBIFeeHookABI,
       functionName: 'totalUBIFees',
       args: [token],
@@ -436,7 +464,7 @@ class UBIModule {
 
   async getTotalSwaps(): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.UBIFeeHook as Address,
+      address: this.sdk.addresses.UBIFeeHook as Address,
       abi: UBIFeeHookABI,
       functionName: 'totalSwapsProcessed',
     })
@@ -457,7 +485,7 @@ class UBIModule {
     snapshotCount: bigint
   }> {
     const result = await this.sdk.publicClient.readContract({
-      address: ADDRESSES.UBIRevenueTracker as Address,
+      address: this.sdk.addresses.UBIRevenueTracker as Address,
       abi: UBIRevenueTrackerABI,
       functionName: 'getDashboardData',
     })
@@ -479,7 +507,7 @@ class UBIModule {
     active: boolean
   }>> {
     const result = await this.sdk.publicClient.readContract({
-      address: ADDRESSES.UBIRevenueTracker as Address,
+      address: this.sdk.addresses.UBIRevenueTracker as Address,
       abi: UBIRevenueTrackerABI,
       functionName: 'getAllProtocols',
     })
@@ -502,7 +530,7 @@ class YieldModule {
   /** Get the number of vaults deployed via VaultFactory */
   async getVaultCount(): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.VaultFactory as Address,
+      address: this.sdk.addresses.VaultFactory as Address,
       abi: VaultFactoryABI,
       functionName: 'vaultCount',
     })
@@ -511,7 +539,7 @@ class YieldModule {
   /** Get vault address by index */
   async getVaultAddress(index: bigint): Promise<Address> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.VaultFactory as Address,
+      address: this.sdk.addresses.VaultFactory as Address,
       abi: VaultFactoryABI,
       functionName: 'allVaults',
       args: [index],
@@ -521,7 +549,7 @@ class YieldModule {
   /** Get total TVL across all vaults */
   async getTotalTVL(): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.VaultFactory as Address,
+      address: this.sdk.addresses.VaultFactory as Address,
       abi: VaultFactoryABI,
       functionName: 'totalTVL',
     })
@@ -530,7 +558,7 @@ class YieldModule {
   /** Get total UBI funded by yield vaults */
   async getTotalUBIFunded(): Promise<bigint> {
     return this.sdk.publicClient.readContract({
-      address: ADDRESSES.VaultFactory as Address,
+      address: this.sdk.addresses.VaultFactory as Address,
       abi: VaultFactoryABI,
       functionName: 'totalUBIFunded',
     })

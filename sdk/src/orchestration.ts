@@ -12,7 +12,6 @@
  */
 import { type Address, formatEther, parseEther } from 'viem'
 import { GoodDollarSDK, type GoodDollarSDKConfig } from './client'
-import { ADDRESSES } from './addresses'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -27,6 +26,8 @@ export interface AgentConfig {
   privateKey: `0x${string}`
   /** RPC URL override (optional) */
   rpcUrl?: string
+  /** Chain ID (optional, default: the local devnet) */
+  chainId?: number
   /** Custom metadata */
   metadata?: Record<string, unknown>
 }
@@ -155,6 +156,7 @@ export class ManagedAgent {
     this.sdk = new GoodDollarSDK({
       privateKey: config.privateKey,
       rpcUrl: config.rpcUrl,
+      chainId: config.chainId,
     })
   }
 

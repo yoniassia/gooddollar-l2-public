@@ -1,7 +1,7 @@
 /**
  * Tests for multi-agent orchestration helpers
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+// describe / it / expect / beforeEach are jest globals (see jest.config.js)
 import { SignalBus, ManagedAgent, AgentSwarm, PortfolioAggregator, Strategies } from '../orchestration'
 import type { AgentConfig, Signal } from '../orchestration'
 

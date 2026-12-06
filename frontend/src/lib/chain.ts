@@ -1,9 +1,11 @@
 import { defineChain } from 'viem'
-import { DEVNET_CHAIN_ID, DEVNET_RPC_URL, DEVNET_EXPLORER_URL, CONTRACTS } from './devnet'
+import { CHAIN_ID, CHAIN_NAME, RPC_URL, EXPLORER_URL, IS_TESTNET } from './network'
+import { CONTRACTS } from './devnet'
 
+/** The chain this build targets (see ./network.ts). */
 export const gooddollarL2 = defineChain({
-  id: DEVNET_CHAIN_ID,
-  name: 'GoodDollar L2',
+  id: CHAIN_ID,
+  name: CHAIN_NAME,
   nativeCurrency: {
     decimals: 18,
     name: 'Ether',
@@ -11,13 +13,11 @@ export const gooddollarL2 = defineChain({
   },
   rpcUrls: {
     default: {
-      http: [DEVNET_RPC_URL],
+      http: [RPC_URL],
     },
   },
-  blockExplorers: {
-    default: { name: 'Blockscout', url: DEVNET_EXPLORER_URL },
-  },
-  testnet: true,
+  ...(EXPLORER_URL ? { blockExplorers: { default: { name: 'Explorer', url: EXPLORER_URL } } } : {}),
+  testnet: IS_TESTNET,
 })
 
 // Re-export CONTRACTS from devnet.ts so existing imports of `{ CONTRACTS } from './chain'` continue to work.

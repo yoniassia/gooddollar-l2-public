@@ -65,18 +65,8 @@ export function Header() {
         <nav className="hidden sm:flex items-center gap-6 text-sm text-gray-400">
           <Link href="/" className={isSwap ? 'text-white font-medium' : 'hover:text-white transition-colors'}>Swap</Link>
           <Link href="/explore" className={isExplore ? 'text-white font-medium' : 'hover:text-white transition-colors'}>Explore</Link>
-          <Link href="/pool" className={`flex items-center gap-1.5 ${isPool ? 'text-white font-medium' : 'hover:text-white transition-colors'}`}>
-            Pool
-            <span data-testid="soon-badge" className="px-1.5 py-0.5 text-[10px] font-medium bg-orange-500/20 text-orange-400 rounded border border-orange-500/30">
-              Soon
-            </span>
-          </Link>
-          <Link href="/bridge" className={`flex items-center gap-1.5 ${isBridge ? 'text-white font-medium' : 'hover:text-white transition-colors'}`}>
-            Bridge
-            <span data-testid="soon-badge" className="px-1.5 py-0.5 text-[10px] font-medium bg-orange-500/20 text-orange-400 rounded border border-orange-500/30">
-              Soon
-            </span>
-          </Link>
+          <Link href="/pool" className={isPool ? 'text-white font-medium' : 'hover:text-white transition-colors'}>Pool</Link>
+          <Link href="/bridge" className={isBridge ? 'text-white font-medium' : 'hover:text-white transition-colors'}>Bridge</Link>
           <Link href="/stocks" className={isStocks ? 'text-white font-medium' : 'hover:text-white transition-colors'}>Stocks</Link>
           <Link href="/predict" className={isPredict ? 'text-white font-medium' : 'hover:text-white transition-colors'}>Predict</Link>
           <Link href="/perps" className={isPerps ? 'text-white font-medium' : 'hover:text-white transition-colors'}>Perps</Link>
@@ -150,22 +140,16 @@ export function Header() {
             <Link
               href="/pool"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-lg ${isPool ? 'text-white font-medium bg-dark-50/50' : 'text-gray-400 hover:text-white'}`}
+              className={`px-3 py-2.5 rounded-lg ${isPool ? 'text-white font-medium bg-dark-50/50' : 'text-gray-400 hover:text-white'}`}
             >
               Pool
-              <span data-testid="soon-badge" className="px-1.5 py-0.5 text-[10px] font-medium bg-orange-500/20 text-orange-400 rounded border border-orange-500/30">
-                Coming Soon
-              </span>
             </Link>
             <Link
               href="/bridge"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-lg ${isBridge ? 'text-white font-medium bg-dark-50/50' : 'text-gray-400 hover:text-white'}`}
+              className={`px-3 py-2.5 rounded-lg ${isBridge ? 'text-white font-medium bg-dark-50/50' : 'text-gray-400 hover:text-white'}`}
             >
               Bridge
-              <span data-testid="soon-badge" className="px-1.5 py-0.5 text-[10px] font-medium bg-orange-500/20 text-orange-400 rounded border border-orange-500/30">
-                Coming Soon
-              </span>
             </Link>
             <Link
               href="/stocks"

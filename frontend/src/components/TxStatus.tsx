@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, X } from 'lucide-react'
-import { DEVNET_EXPLORER_URL } from '../lib/devnet'
+import { explorerLink } from '../lib/network'
 
 interface TxStatusProps {
   hash?: string
@@ -38,9 +38,9 @@ export function TxStatus({ hash, isPending, isSuccess, isError, error, onClose }
             </div>
             <h3 className="text-lg font-semibold text-white mb-2">Swap Successful!</h3>
             <p className="text-sm text-goodgreen mb-3">Your swap was completed and UBI was funded.</p>
-            {hash && (
+            {hash && explorerLink('tx', hash) && (
               <a
-                href={`${DEVNET_EXPLORER_URL}/tx/${hash}`}
+                href={explorerLink('tx', hash)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs text-goodgreen/70 hover:text-goodgreen underline"

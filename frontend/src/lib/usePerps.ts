@@ -8,7 +8,7 @@
  *   2. MarginVault.deposit(margin)
  *   3. PerpEngine.openPosition(marketId, size, isLong, margin)
  *
- * PerpEngine and MarginVault are deployed on devnet (chain 42069).
+ * PerpEngine and MarginVault addresses come from the active deployment.
  */
 
 import { useCallback, useState } from 'react'

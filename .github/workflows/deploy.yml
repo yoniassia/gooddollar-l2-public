@@ -1,90 +1,64 @@
-name: Deploy to Devnet
+name: Deploy contracts
+
+# Manual deploy of the whole protocol (script/Deploy.s.sol) to one network.
+#
+# Set up a GitHub environment per network (Settings → Environments), e.g.
+# "sepolia", with:
+#   secrets: RPC_URL, DEPLOYER_PRIVATE_KEY
+#   variables (optional): ADMIN, TREASURY, IDENTITY_ORACLE, WETH_ADDRESS, USDC_ADDRESS
+# Protect it with required reviewers. The run uploads deployments/<chainId>.json
+# and the broadcast logs; commit the JSON yourself after checking it.
 
 on:
-  workflow_call:
-    inputs:
-      tag:
-        description: 'Git tag to deploy'
-        required: false
-        type: string
-        default: ''
-      version:
-        description: 'Version being deployed'
-        required: false
-        type: string
-        default: ''
   workflow_dispatch:
     inputs:
-      tag:
-        description: 'Git tag to deploy (leave empty for latest main)'
-        required: false
+      environment:
+        description: GitHub environment that holds the network's secrets
+        required: true
         type: string
-        default: ''
+        default: sepolia
+      seed:
+        description: Seed demo prices, liquidity and prediction markets
+        required: true
+        type: boolean
+        default: true
 
 jobs:
   deploy:
-    name: Deploy to Devnet
+    name: Deploy to ${{ inputs.environment }}
     runs-on: ubuntu-latest
-    environment: devnet
+    environment: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: goodclaw
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            set -e
-            export PATH="/home/goodclaw/.foundry/bin:/home/goodclaw/.nvm/versions/node/v22.22.1/bin:$PATH"
-            cd /home/goodclaw/gooddollar-l2
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
 
-            echo "=== Pulling latest code ==="
-            git fetch --all --tags
-            if [ -n "${{ inputs.tag }}" ]; then
-              git checkout "${{ inputs.tag }}"
-            else
-              git pull origin main
-            fi
-
-            echo "=== Building contracts ==="
-            forge build
-
-            echo "=== Deploying contracts ==="
-            forge script script/Deploy.s.sol \
-              --rpc-url http://localhost:8545 \
-              --broadcast \
-              --private-key $DEVNET_DEPLOYER_KEY || echo "Deploy script skipped (no changes or not configured)"
-
-            echo "=== Rebuilding frontend ==="
-            cd frontend
-            npm ci --prefer-offline
-            npm run build
-            cd ..
-
-            echo "=== Rebuilding SDK ==="
-            cd sdk
-            npm ci --prefer-offline
-            npm run build
-            cd ..
-
-            echo "=== Restarting services ==="
-            pm2 restart goodswap 2>/dev/null || true
-            pm2 restart block-watcher-qa 2>/dev/null || true
-
-            echo "=== Running health checks ==="
-            sleep 5
-            bash scripts/health-check.sh || echo "⚠️ Health check had warnings"
-
-            echo "=== Deploy complete: v${{ inputs.version || 'latest' }} ==="
-
-      - name: Post deployment status
-        if: always()
+      - name: Deploy
+        env:
+          RPC_URL: ${{ secrets.RPC_URL }}
+          PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          SEED: ${{ inputs.seed }}
+          IN_ADMIN: ${{ vars.ADMIN }}
+          IN_TREASURY: ${{ vars.TREASURY }}
+          IN_IDENTITY_ORACLE: ${{ vars.IDENTITY_ORACLE }}
+          IN_WETH_ADDRESS: ${{ vars.WETH_ADDRESS }}
+          IN_USDC_ADDRESS: ${{ vars.USDC_ADDRESS }}
         run: |
-          echo "## Deployment Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **Version:** ${{ inputs.version || 'latest main' }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tag:** ${{ inputs.tag || 'N/A' }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Environment:** devnet" >> $GITHUB_STEP_SUMMARY
-          echo "- **Frontend:** https://goodswap.goodclaw.org" >> $GITHUB_STEP_SUMMARY
-          echo "- **Explorer:** https://explorer.goodclaw.org" >> $GITHUB_STEP_SUMMARY
+          [ -n "$RPC_URL" ] && [ -n "$PRIVATE_KEY" ] || { echo "::error::RPC_URL and DEPLOYER_PRIVATE_KEY secrets are required"; exit 1; }
+          # Only pass the optional settings that are set (the script treats unset as "use the default").
+          for name in ADMIN TREASURY IDENTITY_ORACLE WETH_ADDRESS USDC_ADDRESS; do
+            value_var="IN_$name"
+            [ -n "${!value_var}" ] && export "$name=${!value_var}"
+          done
+          forge script script/Deploy.s.sol --rpc-url "$RPC_URL" --broadcast --slow
+
+      - name: Upload deployment record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-${{ inputs.environment }}
+          path: |
+            deployments/*.json
+            broadcast/Deploy.s.sol/
+          retention-days: 90

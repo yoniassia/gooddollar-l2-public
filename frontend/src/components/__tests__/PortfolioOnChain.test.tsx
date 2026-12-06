@@ -62,7 +62,7 @@ describe('PortfolioOnChain', () => {
   it('shows devnet chain ID label when connected', () => {
     vi.mocked(useAccount).mockReturnValue({ address: mockAddress, chainId: 42069 } as ReturnType<typeof useAccount>)
     render(<PortfolioOnChain />)
-    expect(screen.getByText(/devnet chain 42069/)).toBeInTheDocument()
+    expect(screen.getByText(/(chain 42069)/)).toBeInTheDocument()
   })
 
   it('shows G$ Balance label', () => {

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * PortfolioOnChain — shows live on-chain positions when wallet is connected to chain 42069.
+ * PortfolioOnChain — shows live on-chain positions when the wallet is on the app's chain.
  *
  * Reads from:
  *   - GoodDollarToken.balanceOf  (G$ balance)
@@ -15,12 +15,12 @@ import { useReadContract } from 'wagmi'
 import { formatUnits } from 'viem'
 import { GoodDollarTokenABI, ERC20ABI } from '@/lib/abi'
 import { CONTRACTS } from '@/lib/chain'
+import { CHAIN_ID, CHAIN_NAME } from '@/lib/network'
 import { useGUSDBalance, useVault, ILKS, ILK_ETH, ILK_GD, ILK_USDC } from '@/lib/useGoodStable'
 import { useUserAccountData } from '@/lib/useGoodLend'
 import { usePriceFeeds, getPrice } from '@/lib/usePriceFeeds'
 import Link from 'next/link'
 
-const CHAIN_ID = 42069
 const ILKS_META = [
   { key: ILK_ETH,  label: 'WETH', decimals: 18, minRatio: 150, tokenAddress: CONTRACTS.StableMockWETH },
   { key: ILK_GD,   label: 'G$',   decimals: 18, minRatio: 200, tokenAddress: CONTRACTS.StableMockGD },
@@ -182,7 +182,7 @@ export function PortfolioOnChain() {
       <div className="flex items-center gap-2 mb-4">
         <div className="w-2 h-2 rounded-full bg-goodgreen animate-pulse" />
         <h2 className="text-sm font-semibold text-white">On-Chain Positions</h2>
-        <span className="text-xs text-gray-500">· devnet chain 42069</span>
+        <span className="text-xs text-gray-500">· {CHAIN_NAME} (chain {CHAIN_ID})</span>
       </div>
 
       <TokenBalances address={address} />

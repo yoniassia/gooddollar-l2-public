@@ -6,7 +6,7 @@
  * Replaces mock data from perpsData.ts with real contract reads.
  * Falls back to empty arrays when no on-chain data is available.
  *
- * PerpEngine (chain 42069): markets, positions, unrealized PnL
+ * PerpEngine: markets, positions, unrealized PnL
  * MarginVault: deposited margin balances
  */
 

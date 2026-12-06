@@ -24,8 +24,19 @@
  *   // Check UBI impact
  *   const fees = await sdk.ubi.getTotalFees(ADDRESSES.GoodDollarToken)
  */
-export { GoodDollarSDK, gooddollarL2, type GoodDollarSDKConfig } from './client'
-export { ADDRESSES, CHAIN_CONFIG, type ContractName } from './addresses'
+export { GoodDollarSDK, gooddollarL2, defineGoodDollarChain, type GoodDollarSDKConfig } from './client'
+export {
+  ADDRESSES,
+  CHAIN_CONFIG,
+  CHAINS,
+  CONTRACT_NAMES,
+  DEFAULT_CHAIN_ID,
+  getAddresses,
+  getChainConfig,
+  type Addresses,
+  type ChainConfig,
+  type ContractName,
+} from './addresses'
 export {
   ERC20ABI,
   PerpEngineABI,

@@ -3,6 +3,30 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 })
 
+// Origins this build talks to, from its NEXT_PUBLIC_* config (see src/lib/network.ts).
+// An RPC origin also gets its WebSocket twin. The local devnet RPC is allowed
+// when no RPC URL is set, which is the default devnet build.
+function configuredOrigins() {
+  const urls = [
+    process.env.NEXT_PUBLIC_RPC_URL || 'http://127.0.0.1:8545',
+    process.env.NEXT_PUBLIC_INDEXER_URL,
+    process.env.NEXT_PUBLIC_PREDICT_API_URL,
+  ]
+  const origins = new Set()
+  for (const url of urls) {
+    if (!url) continue
+    try {
+      const { protocol, host } = new URL(url)
+      origins.add(`${protocol}//${host}`)
+      if (protocol === 'https:') origins.add(`wss://${host}`)
+      if (protocol === 'http:') origins.add(`ws://${host}`)
+    } catch {
+      throw new Error(`next.config.js: invalid URL in NEXT_PUBLIC_* config: ${url}`)
+    }
+  }
+  return [...origins]
+}
+
 const securityHeaders = [
   // Prevent clickjacking
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -49,8 +73,7 @@ const securityHeaders = [
         'https://explorer-api.walletconnect.com',
         'https://rpc.gooddollar.org',
         'https://clapi.gooddollar.org',
-        'https://rpc.goodclaw.org',
-        'wss://rpc.goodclaw.org',
+        ...configuredOrigins(),
         'https://pulse.walletconnect.org',
         'wss://pulse.walletconnect.org',
         'https://api.web3modal.org',

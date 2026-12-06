@@ -52,7 +52,7 @@ export default function PortfolioPage() {
     <div className="w-full max-w-5xl mx-auto">
       <h1 className="text-2xl font-bold text-white mb-6">Portfolio Overview</h1>
 
-      {/* Live on-chain positions — only visible when connected to devnet (chain 42069) */}
+      {/* Live on-chain positions — only visible when connected to the app's chain */}
       <PortfolioOnChain />
 
       <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 sm:mb-8">

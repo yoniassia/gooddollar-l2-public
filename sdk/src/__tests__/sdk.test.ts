@@ -1,4 +1,4 @@
-import { ADDRESSES, CHAIN_CONFIG } from '../addresses'
+import { ADDRESSES, CHAIN_CONFIG, getAddresses } from '../addresses'
 import { ERC20ABI, PerpEngineABI, MarketFactoryABI, GoodLendPoolABI, CollateralVaultABI, SyntheticAssetFactoryABI, MarginVaultABI, UBIFeeHookABI } from '../abis'
 import { GoodDollarSDK, gooddollarL2 } from '../client'
 
@@ -18,8 +18,23 @@ describe('addresses', () => {
 
   it('should have correct chain config', () => {
     expect(CHAIN_CONFIG.id).toBe(42069)
-    expect(CHAIN_CONFIG.name).toBe('GoodDollar L2')
+    expect(CHAIN_CONFIG.name).toBe('GoodDollar L2 Devnet')
     expect(CHAIN_CONFIG.rpcUrl).toBe('http://localhost:8545')
+  })
+
+  it('should reject a chain with no bundled deployment', () => {
+    expect(() => getAddresses(999999)).toThrow(/No GoodDollar L2 deployment for chain 999999/)
+  })
+
+  it('should let callers override addresses', () => {
+    const custom = '0x000000000000000000000000000000000000dEaD'
+    const sdk = new GoodDollarSDK({ addresses: { PerpEngine: custom } })
+    expect(sdk.addresses.PerpEngine).toBe(custom)
+    expect(sdk.addresses.MarginVault).toBe(ADDRESSES.MarginVault)
+  })
+
+  it('should need an RPC URL for an unknown chain', () => {
+    expect(() => new GoodDollarSDK({ chainId: 999999, addresses: {} })).toThrow(/pass rpcUrl/)
   })
 
   it('should have unique addresses', () => {
@@ -101,7 +116,7 @@ describe('GoodDollarSDK', () => {
 describe('gooddollarL2 chain', () => {
   it('should have correct chain definition', () => {
     expect(gooddollarL2.id).toBe(42069)
-    expect(gooddollarL2.name).toBe('GoodDollar L2')
+    expect(gooddollarL2.name).toBe('GoodDollar L2 Devnet')
     expect(gooddollarL2.nativeCurrency.symbol).toBe('ETH')
   })
 })

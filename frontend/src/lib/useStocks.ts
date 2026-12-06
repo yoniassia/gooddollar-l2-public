@@ -7,7 +7,7 @@
  *   - CollateralVault: deposit G$ collateral → mint synthetic stocks → redeem
  *   - SyntheticAssetFactory: list of available synthetic assets
  *
- * CollateralVault and SyntheticAssetFactory are deployed to devnet (chain 42069).
+ * CollateralVault and SyntheticAssetFactory addresses come from the active deployment.
  * Addresses are set in CONTRACTS in chain.ts.
  * Initial synthetic assets (sAAPL, sTSLA etc.) must be listed via listAsset()
  * before users can mint positions.

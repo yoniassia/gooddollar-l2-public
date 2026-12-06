@@ -1,0 +1,4 @@
+# Written by bootstrap.sh: deployment state, genesis, rollup config, jwt secret
+generated/
+# Your keys and RPC URLs (copy .env.example)
+.env

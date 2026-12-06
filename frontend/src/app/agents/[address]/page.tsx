@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
+import { explorerLink } from '@/lib/network'
 import { useAgentDetail, type Protocol } from '@/lib/useAgentDetail'
 
 const PROTOCOL_META: Record<Protocol, { icon: string; label: string; color: string }> = {
@@ -201,17 +202,19 @@ export default function AgentDetailPage() {
         )}
       </div>
 
-      {/* Explorer Link */}
-      <div className="text-center text-xs text-gray-500">
-        <a
-          href={`https://explorer.goodclaw.org/address/${address}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-goodgreen hover:underline"
-        >
-          View on Explorer →
-        </a>
-      </div>
+      {/* Explorer Link (only when the network has an explorer) */}
+      {address && explorerLink('address', address) && (
+        <div className="text-center text-xs text-gray-500">
+          <a
+            href={explorerLink('address', address)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-goodgreen hover:underline"
+          >
+            View on Explorer →
+          </a>
+        </div>
+      )}
     </div>
   )
 }

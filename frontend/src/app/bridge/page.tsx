@@ -11,6 +11,7 @@ import {
 } from '@/lib/useLiFiRoute'
 import { parseUnits } from 'viem'
 import { sanitizeNumericInput } from '@/lib/format'
+import { CHAIN_ID } from '@/lib/network'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -422,7 +423,7 @@ export default function BridgePage() {
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="bg-dark-50 rounded-xl p-2.5">
             <p className="text-[10px] text-gray-500 mb-0.5">Chain ID</p>
-            <p className="text-xs font-semibold text-white">42069</p>
+            <p className="text-xs font-semibold text-white">{CHAIN_ID}</p>
           </div>
           <div className="bg-dark-50 rounded-xl p-2.5">
             <p className="text-[10px] text-gray-500 mb-0.5">{bridgeMode === 'deposit' ? 'Deposit' : 'Withdraw'} Time</p>

@@ -18,6 +18,7 @@ import {
   useWaitForTransactionReceipt,
 } from 'wagmi'
 import { parseUnits } from 'viem'
+import { CONTRACTS, isDeployed } from './devnet'
 
 // ─── ABI (minimal) ───────────────────────────────────────────────────────────
 
@@ -111,8 +112,10 @@ const MULTI_CHAIN_BRIDGE_ABI = [
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-// Will be set from deployment. Placeholder for now.
-const MULTI_CHAIN_BRIDGE_ADDRESS = process.env.NEXT_PUBLIC_MULTI_CHAIN_BRIDGE_ADDRESS as `0x${string}` | undefined
+// From the active deployment; NEXT_PUBLIC_MULTI_CHAIN_BRIDGE_ADDRESS overrides it.
+const MULTI_CHAIN_BRIDGE_ADDRESS: `0x${string}` | undefined =
+  (process.env.NEXT_PUBLIC_MULTI_CHAIN_BRIDGE_ADDRESS as `0x${string}` | undefined) ||
+  (isDeployed('MultiChainBridge') ? CONTRACTS.MultiChainBridge : undefined)
 
 export const BRIDGE_CHAINS = [
   { id: 1,     name: 'Ethereum',   shortName: 'ETH',   icon: '⟠' },

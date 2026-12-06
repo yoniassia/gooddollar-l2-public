@@ -15,10 +15,11 @@
     "dist"
   ],
   "scripts": {
+    "sync-deployments": "node scripts/sync-deployments.mjs",
     "build": "tsc",
     "test": "jest --no-cache",
     "lint": "tsc --noEmit",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "node scripts/sync-deployments.mjs --check && npm run build && npm test"
   },
   "dependencies": {
     "viem": "^2.21.0"

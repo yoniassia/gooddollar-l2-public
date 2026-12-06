@@ -1,0 +1,138 @@
+# GoodDollar L2 rollup: official OP Stack components.
+#
+# Run ./bootstrap.sh <network> first: it writes generated/<network>/ (genesis,
+# rollup config) and generated/jwt.txt. Settings come from .env.
+#
+#   docker compose --profile devnet up -d l1   # devnet: start the Anvil L1 first
+#   ./bootstrap.sh devnet
+#   docker compose --profile devnet up -d      # devnet: L1 + rollup
+#   docker compose up -d                       # sepolia: rollup only (external L1)
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # ─── Devnet L1 (Anvil) ───────────────────────────────────────────
+  l1:
+    profiles: ["devnet"]
+    image: ghcr.io/foundry-rs/foundry:stable
+    entrypoint: ["anvil"]
+    command:
+      - --host=0.0.0.0
+      - --port=8545
+      - --chain-id=900
+      - --block-time=2
+      - --state=/data/state.json
+    volumes:
+      - l1-data:/data
+    ports:
+      - "8645:8545"
+    logging: *logging
+
+  # ─── L2 execution ────────────────────────────────────────────────
+  op-geth:
+    image: ${OP_GETH_IMAGE:?set OP_GETH_IMAGE in .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ ! -d /data/geth ]; then
+          geth init --datadir=/data --state.scheme=hash /config/genesis.json
+        fi
+        exec geth \
+          --datadir=/data \
+          --networkid=${L2_CHAIN_ID} \
+          --http --http.addr=0.0.0.0 --http.port=9545 \
+          --http.vhosts="*" --http.corsdomain="*" \
+          --http.api=web3,eth,net,txpool,debug \
+          --ws --ws.addr=0.0.0.0 --ws.port=9546 --ws.origins="*" \
+          --ws.api=web3,eth,net,txpool,debug \
+          --authrpc.addr=0.0.0.0 --authrpc.port=8551 --authrpc.vhosts="*" \
+          --authrpc.jwtsecret=/config/jwt.txt \
+          --gcmode=archive \
+          --syncmode=full \
+          --nodiscover --maxpeers=0 \
+          --rollup.disabletxpoolgossip
+    volumes:
+      - op-geth-data:/data
+      - ./generated/${NETWORK}/genesis.json:/config/genesis.json:ro
+      - ./generated/jwt.txt:/config/jwt.txt:ro
+    ports:
+      - "9545:9545"   # L2 JSON-RPC (point the apps' RPC here)
+      - "9546:9546"
+    logging: *logging
+
+  # ─── L2 consensus / derivation (sequencer) ───────────────────────
+  op-node:
+    image: ${OP_NODE_IMAGE:?set OP_NODE_IMAGE in .env}
+    command:
+      - op-node
+      - --l1=${OP_L1_RPC}
+      - --l1.rpckind=${OP_L1_RPC_KIND:-basic}
+      - --l1.beacon=${OP_L1_BEACON:-http://unused}
+      - --l1.beacon.ignore=${OP_L1_BEACON_IGNORE:-true}
+      - --l2=http://op-geth:8551
+      - --l2.jwt-secret=/config/jwt.txt
+      - --rollup.config=/config/rollup.json
+      - --sequencer.enabled
+      - --sequencer.l1-confs=${SEQUENCER_L1_CONFS:-0}
+      - --verifier.l1-confs=${VERIFIER_L1_CONFS:-0}
+      - --p2p.disable
+      - --rpc.addr=0.0.0.0
+      - --rpc.port=7545
+      - --rpc.enable-admin
+    volumes:
+      - ./generated/${NETWORK}/rollup.json:/config/rollup.json:ro
+      - ./generated/jwt.txt:/config/jwt.txt:ro
+    ports:
+      - "7545:7545"
+    depends_on: [op-geth]
+    logging: *logging
+
+  # ─── Posts L2 batches to L1 ──────────────────────────────────────
+  op-batcher:
+    image: ${OP_BATCHER_IMAGE:?set OP_BATCHER_IMAGE in .env}
+    command:
+      - op-batcher
+      - --l1-eth-rpc=${OP_L1_RPC}
+      - --l2-eth-rpc=http://op-geth:9545
+      - --rollup-rpc=http://op-node:7545
+      - --private-key=${BATCHER_PRIVATE_KEY:?set BATCHER_PRIVATE_KEY in .env}
+      - --data-availability-type=${BATCHER_DA_TYPE:-blobs}
+      - --max-channel-duration=${BATCHER_MAX_CHANNEL_DURATION:-1}
+      - --sub-safety-margin=4
+      - --poll-interval=1s
+      - --num-confirmations=1
+      - --rpc.addr=0.0.0.0
+      - --rpc.port=6545
+    depends_on: [op-node]
+    logging: *logging
+
+  # ─── Posts output roots to L1 (dispute games) ────────────────────
+  op-proposer:
+    image: ${OP_PROPOSER_IMAGE:?set OP_PROPOSER_IMAGE in .env}
+    command:
+      - op-proposer
+      - --l1-eth-rpc=${OP_L1_RPC}
+      - --rollup-rpc=http://op-node:7545
+      - --game-factory-address=${DISPUTE_GAME_FACTORY_ADDRESS:?run bootstrap.sh and copy DISPUTE_GAME_FACTORY_ADDRESS into .env}
+      - --game-type=${GAME_TYPE:-1}
+      - --proposal-interval=${PROPOSAL_INTERVAL:-1h}
+      - --private-key=${PROPOSER_PRIVATE_KEY:?set PROPOSER_PRIVATE_KEY in .env}
+      - --poll-interval=6s
+      - --num-confirmations=1
+      - --rpc.addr=0.0.0.0
+      - --rpc.port=5545
+    depends_on: [op-node]
+    logging: *logging
+
+  # op-challenger is not included: with permissioned games (GAME_TYPE=1)
+  # only CHALLENGER_ADDRESS can challenge. Add op-challenger with the cannon
+  # absolute prestate that matches your op-contracts release before relying
+  # on withdrawals on a public network.
+
+volumes:
+  l1-data:
+  op-geth-data:

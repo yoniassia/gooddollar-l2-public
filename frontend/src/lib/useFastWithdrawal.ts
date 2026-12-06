@@ -6,11 +6,11 @@ import {
   useWaitForTransactionReceipt,
 } from 'wagmi'
 import { parseUnits, type Address, type Hex, keccak256, encodePacked } from 'viem'
+import { CONTRACTS } from './devnet'
 
 // ─── Contract Config ──────────────────────────────────────────────────────────
 
-export const FAST_WITHDRAWAL_LP_ADDRESS =
-  '0xefAB0Beb0A557E452b398035eA964948c750b2Fd' as const
+export const FAST_WITHDRAWAL_LP_ADDRESS = CONTRACTS.FastWithdrawalLP
 
 export const FAST_WITHDRAWAL_LP_ABI = [
   // Read

@@ -215,14 +215,12 @@ test/
 
 | Component | Status |
 |-----------|--------|
-| OP Stack genesis + rollup config | ✅ Ready |
-| Devnet docker-compose (sequencer + batcher + proposer) | ✅ Ready |
+| One-command deploy (`script/Deploy.s.sol` → `deployments/<chainId>.json`) | ✅ Ready, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Frontend, SDK and backends read `deployments/<chainId>.json` | ✅ Ready |
+| OP Stack rollup with official contracts via op-deployer ([infra/op-stack](infra/op-stack/README.md)) | 🚧 Written, not yet run end to end |
 | L1↔L2 Bridge (G$, ETH, USDC) | ✅ Contracts done |
-| Foundry deploy scripts | ✅ Ready |
 | Token economics simulation + visualizations | ✅ Complete |
-| GoodSwap frontend at goodswap.goodclaw.org | ✅ Live |
-| Paperclip agent dashboard at paperclip.goodclaw.org | ✅ Live |
-| Autobuilder landing page at goodclaw.org | ✅ Live |
+| Hosted devnet (goodclaw.org) | ⛔ Offline |
 
 ---
 
@@ -269,8 +267,9 @@ GoodDollar L2 (OP Stack)
 │       ├── components/           # 35+ reusable components
 │       └── lib/                  # Data layers, utils, wagmi config
 │
-├── script/                       # Foundry deploy scripts
-├── op-stack/                     # OP Stack chain config
+├── script/Deploy.s.sol           # Deploys the whole protocol to any chain
+├── deployments/                  # <chainId>.json: addresses per network
+├── infra/op-stack/               # OP Stack rollup (op-deployer + docker compose)
 │
 └── .autobuilder/                 # AI build loop
     ├── scope.md                  # Project vision & phases
@@ -305,7 +304,7 @@ GoodDollar L2 (OP Stack)
 |-------|--------|------|
 | **Phase 1** | ✅ Done | Core contracts + GoodSwap DEX |
 | **Phase 2** | ✅ Done | GoodStocks + GoodPredict + GoodPerps contracts & UIs |
-| **Phase 3** | 🔜 Next | Testnet deployment, bridge go-live, E2E testing |
+| **Phase 3** | 🚧 In progress | Testnet deployment, bridge go-live, E2E testing ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)) |
 | **Phase 4** | 📋 Planned | GoodLend (Aave fork), GoodStake, GoodNames (.good domains) |
 | **Phase 5** | 📋 Planned | Celestia DA, decentralized sequencer, 1B claim capacity |
 

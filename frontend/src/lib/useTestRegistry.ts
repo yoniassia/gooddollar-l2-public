@@ -3,7 +3,7 @@
 /**
  * useTestRegistry — reads QA test results from TestRegistry contract on-chain.
  *
- * TestRegistry (chain 42069): 0x12bcb546bc60ff39f1adfc7ce4605d5bd6a6a876
+ * TestRegistry address comes from the active deployment (CONTRACTS.TestRegistry).
  *
  * Exposes:
  *   useTestResultCount()     — total number of logged test results
@@ -14,6 +14,7 @@
 
 import { useMemo } from 'react'
 import { useReadContract, useReadContracts } from 'wagmi'
+import { zeroAddress } from 'viem'
 import { TestRegistryABI } from './abi'
 import { CONTRACTS } from './chain'
 
@@ -52,28 +53,13 @@ export interface TesterStats {
   lastSeen: number
 }
 
-// ─── Known contract name map (devnet addresses) ───────────────────────────────
+// ─── Contract name map (from the active deployment) ───────────────────────────
 
-const CONTRACT_NAMES: Record<string, string> = {
-  '0x5fbdb2315678afecb367f032d93f642f64180aa3': 'GoodDollarToken',
-  '0xc7cdb7a2e5dda1b7a0e792fe1ef08ed20a6f56d4': 'MarketFactory',
-  '0x28f057dc79e3cb77b2bbf4358d7a690cfe21b2d5': 'ConditionalTokens',
-  '0x322813fd9a801c5507c9de605d63cea4f2ce6c44': 'GoodLendPool',
-  '0x9a9f2ccfde556a7e9ff0848998aa4a0cfd8863ae': 'GoodLendPriceOracle',
-  '0xa513e6e4b8f2a923d98304ec87f64353c4d5c853': 'PerpEngine',
-  '0x5fc8d32690cc91d4c39d9d3abcbd16989f875707': 'MarginVault',
-  '0x0165878a594ca255338adfa4d48449f69242eb8f': 'PriceOracle',
-  '0xdc64a140aa3e981100a9beca4e685f962f0cf6c9': 'FundingRate',
-  '0xb7f8bc63bbcad18155201308c8f3540b07f84f5e': 'CollateralVault',
-  '0x610178da211fef7d417bc0e6fed39f05609ad788': 'SyntheticAssetFactory',
-  '0xac9fcba56e42d5960f813b9d0387f3d3bc003338': 'GoodSwapRouter',
-  '0xc9a43158891282a2b1475592d5719c001986aaec': 'PoolManager',
-  '0x0b306bf915c4d645ff596e518faf3f9669b97016': 'MockUSDC',
-  '0x959922be3caee4b8cd9a407cc3ac1c251c2007b1': 'MockWETH',
-  '0xe039608e695d21ab11675ebba00261a0e750526c': 'VaultManager',
-  '0x9d4454b023096f34b160d6b654540c56a1f81688': 'CollateralRegistry',
-  '0x0e801d84fa97b50751dbf25036d067dcf18858bf': 'gUSD',
-}
+const CONTRACT_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(CONTRACTS)
+    .filter(([, addr]) => addr !== zeroAddress)
+    .map(([name, addr]) => [addr.toLowerCase(), name]),
+)
 
 export function contractName(addr: string): string {
   return CONTRACT_NAMES[addr.toLowerCase()] ?? addr.slice(0, 6) + '…' + addr.slice(-4)

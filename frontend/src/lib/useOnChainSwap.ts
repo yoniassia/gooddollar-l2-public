@@ -3,7 +3,7 @@
 /**
  * useOnChainSwap — wagmi hooks for GoodSwapRouter on-chain interactions.
  *
- * GoodSwapRouter (chain 42069) supports three devnet token pairs:
+ * GoodSwapRouter supports three token pairs:
  *   G$/WETH, G$/USDC, WETH/USDC
  *
  * Addresses from CONTRACTS (devnet.ts):
@@ -108,7 +108,7 @@ export function useSwapExecute() {
 
     const tokenIn  = SWAP_TOKENS[tokenInSymbol]
     const tokenOut = SWAP_TOKENS[tokenOutSymbol]
-    if (!tokenIn || !tokenOut) { setError('Token pair not supported on devnet'); return }
+    if (!tokenIn || !tokenOut) { setError('Token pair not supported on this network'); return }
 
     let amountInWei: bigint
     try {

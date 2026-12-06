@@ -12,6 +12,12 @@ vi.mock('next/link', () => ({
   default: ({ children, href, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }))
 
+// Mock the network config: an explorer at a known URL
+const mockExplorerLink = vi.fn((kind: string, value: string): string | undefined => `https://explorer.test/${kind}/${value}`)
+vi.mock('@/lib/network', () => ({
+  explorerLink: (kind: string, value: string) => mockExplorerLink(kind, value),
+}))
+
 // Mock wagmi
 vi.mock('wagmi', () => ({
   useReadContract: vi.fn().mockReturnValue({ data: undefined, isLoading: false }),
@@ -164,7 +170,17 @@ describe('AgentDetailPage', () => {
       profile: MOCK_PROFILE, stats: MOCK_STATS, protocolBreakdown: [], isLoading: false, allProtocols: [],
     })
     render(<AgentDetailPage />)
-    expect(screen.getByText('View on Explorer →')).toBeDefined()
+    const link = screen.getByText('View on Explorer →').closest('a')
+    expect(link?.getAttribute('href')).toBe('https://explorer.test/address/0x1002aabbccdd')
+  })
+
+  it('hides the explorer link when the network has no explorer', () => {
+    mockExplorerLink.mockReturnValueOnce(undefined)
+    mockUseAgentDetail.mockReturnValue({
+      profile: MOCK_PROFILE, stats: MOCK_STATS, protocolBreakdown: [], isLoading: false, allProtocols: [],
+    })
+    render(<AgentDetailPage />)
+    expect(screen.queryByText('View on Explorer →')).toBeNull()
   })
 
   it('shows inactive badge for deactivated agents', () => {
