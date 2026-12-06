@@ -160,7 +160,7 @@ contract ValidatorStakingDevnet {
             _removeFromValidatorList(msg.sender);
         }
 
-        require(goodDollar.transfer(msg.sender, amount), "transfer failed");
+        if (!goodDollar.transfer(msg.sender, amount)) revert TransferFailed();
         emit UnstakeCompleted(msg.sender, amount);
     }
 
@@ -244,7 +244,7 @@ contract ValidatorStakingDevnet {
         );
         v.lastStakeTime = block.timestamp;
         v.rewardDebt = 0;
-        require(goodDollar.transfer(msg.sender, rewards), "transfer failed");
+        if (!goodDollar.transfer(msg.sender, rewards)) revert TransferFailed();
         emit RewardsClaimed(msg.sender, rewards);
     }
 

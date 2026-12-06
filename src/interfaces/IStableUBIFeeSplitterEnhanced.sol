@@ -3,7 +3,9 @@ pragma solidity ^0.8.20;
 
 /**
  * @title IStableUBIFeeSplitterEnhanced
- * @notice Enhanced interface for stability fee tracking by collateral type.
+ * @notice Enhanced fee-split entry points with per-collateral (stability) and
+ *         per-user (minting) tracking. Implemented only by StableUBIFeeSplitter;
+ *         callers use try/catch to fall back to the standard IUBIFeeSplitter.
  */
 interface IStableUBIFeeSplitterEnhanced {
     function splitStabilityFee(

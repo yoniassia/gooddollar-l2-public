@@ -27,12 +27,8 @@ import "../interfaces/IStableUBIFeeSplitterEnhanced.sol";
 /// @dev Alias for readability — IgUSD has all needed methods
 interface IgUSDMinter is IgUSD {}
 
-interface IUSDC {
-    function transferFrom(address from, address to, uint256 amount) external returns (bool);
-    function transfer(address to, uint256 amount) external returns (bool);
-    function balanceOf(address account) external view returns (uint256);
-    function decimals() external view returns (uint8);
-}
+/// @dev Alias — IERC20 and IERC20Decimals come from IGoodStable.sol
+interface IUSDC is IERC20, IERC20Decimals {}
 
 contract PegStabilityModule {
     // ============ Constants ============

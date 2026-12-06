@@ -22,7 +22,7 @@ Date: 2026-05-13 UTC
 
 ## Remaining Slither manual-review items
 
-Slither still reports high-severity patterns that require human triage before production/mainnet use:
+Slither still reports high-severity patterns that require human triage before production/mainnet use (the full earlier run is in [docs/SLITHER-REPORT.md](docs/SLITHER-REPORT.md), dated 2026-04-05):
 
 - `arbitrary-send-erc20` in lending/yield flows: mostly expected vault/reserve transfer design, but should be reviewed against authorization invariants.
 - `arbitrary-send-eth` in bridge/timelock flows: expected bridge/timelock behavior, but should be reviewed against proof/executor controls.

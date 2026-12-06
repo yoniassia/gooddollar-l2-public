@@ -1,6 +1,6 @@
 # GoodDollar L2 — The UBI Chain
 
-> **Public sanitized release:** this repository is a public-safe source mirror. Runtime secrets, local `.env` files, build/cache/broadcast artifacts, Anvil state, generated databases, and internal automation/test-result artifacts were intentionally excluded before publication. This is prototype/devnet software and is **not audited for mainnet funds**.
+> **Public sanitized release** of prototype/devnet software, **not audited for mainnet funds**. See [SECURITY.md](SECURITY.md) for what was excluded and how the tree was checked.
 
 > An OP Stack L2 where every transaction funds universal basic income for verified humans.
 

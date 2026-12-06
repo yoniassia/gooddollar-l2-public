@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
+import {IGoodDollarToken} from "./interfaces/IGoodDollarToken.sol";
+
 /**
  * @title Validator Staking
  * @notice Validators stake G$ to participate in sequencing.
@@ -13,13 +15,6 @@ pragma solidity ^0.8.20;
  *         A validator can have at most one pending unbonding request.
  *         Slashing applies to BOTH staked AND unbonding amounts.
  */
-interface IGoodDollarToken {
-    function transferFrom(address from, address to, uint256 amount) external returns (bool);
-    function transfer(address to, uint256 amount) external returns (bool);
-    function fundUBIPool(uint256 amount) external;
-    function balanceOf(address) external view returns (uint256);
-}
-
 contract ValidatorStaking {
     IGoodDollarToken public immutable goodDollar;
 
@@ -167,7 +162,7 @@ contract ValidatorStaking {
             _removeFromValidatorList(msg.sender);
         }
 
-        require(goodDollar.transfer(msg.sender, amount), "transfer failed");
+        if (!goodDollar.transfer(msg.sender, amount)) revert TransferFailed();
         emit UnstakeCompleted(msg.sender, amount);
     }
 
@@ -251,7 +246,7 @@ contract ValidatorStaking {
         );
         v.lastStakeTime = block.timestamp;
         v.rewardDebt = 0;
-        require(goodDollar.transfer(msg.sender, rewards), "transfer failed");
+        if (!goodDollar.transfer(msg.sender, rewards)) revert TransferFailed();
         emit RewardsClaimed(msg.sender, rewards);
     }
 

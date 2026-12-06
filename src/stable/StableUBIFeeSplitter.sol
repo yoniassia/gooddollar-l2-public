@@ -9,6 +9,7 @@ pragma solidity ^0.8.20;
  */
 
 import "../interfaces/IGoodDollarToken.sol";
+import {IStableUBIFeeSplitterEnhanced} from "../interfaces/IStableUBIFeeSplitterEnhanced.sol";
 
 interface IERC20Transfer {
     function transferFrom(address from, address to, uint256 amount) external returns (bool);
@@ -28,7 +29,7 @@ interface IUBIFeeSplitter {
         returns (uint256 ubiShare, uint256 protocolShare, uint256 dAppShare);
 }
 
-contract StableUBIFeeSplitter is IUBIFeeSplitter {
+contract StableUBIFeeSplitter is IUBIFeeSplitter, IStableUBIFeeSplitterEnhanced {
     IGoodDollarToken public goodDollar;
 
     // Fee split configuration (in basis points, 10000 = 100%)
