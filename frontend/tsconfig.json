@@ -24,6 +24,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@deployment": [
+        "../deployments/42069.json"
       ]
     },
     "target": "ES2020",

@@ -6,7 +6,6 @@ import {IERC20} from "forge-std/interfaces/IERC20.sol";
 
 // Script-side helpers (no equivalent in src/)
 import {GoodPool, MockERC20} from "./CreateInitialPools.s.sol";
-import {StablePriceOracle} from "./StablePriceOracle.sol";
 
 // Core
 import {GoodDollarToken} from "../src/GoodDollarToken.sol";
@@ -49,6 +48,7 @@ import {VaultManager} from "../src/stable/VaultManager.sol";
 import {StabilityPool} from "../src/stable/StabilityPool.sol";
 import {PegStabilityModule} from "../src/stable/PegStabilityModule.sol";
 import {StableUBIFeeSplitter} from "../src/stable/StableUBIFeeSplitter.sol";
+import {StablePriceOracle} from "../src/stable/StablePriceOracle.sol";
 // Governance
 import {VoteEscrowedGD} from "../src/governance/VoteEscrowedGD.sol";
 import {GoodDAO} from "../src/governance/GoodDAO.sol";
@@ -150,8 +150,6 @@ contract Deploy is Script {
     GoodDollarToken internal gd;
     address internal weth;
     address internal usdc;
-    bool internal wethIsMock;
-    bool internal usdcIsMock;
 
     UBIFeeSplitter internal ubiFeeSplitter;
     UBIClaimV2 internal ubiClaim;
@@ -166,7 +164,6 @@ contract Deploy is Script {
     GoodLendPool internal lendPool;
     SimplePriceOracle internal lendOracle;
     InterestRateModel internal rateModel;
-    GoodLendToken internal gUSDC;
     GoodLendToken internal gWETH;
     GoodLendToken internal gGD;
 
@@ -196,15 +193,13 @@ contract Deploy is Script {
 
     UBIRevenueTracker internal revenueTracker;
     AgentRegistry internal agentRegistry;
-    UBIFeeHook internal ubiFeeHook;
     GoodDollarBridgeL2 internal bridgeL2;
     FastWithdrawalLP internal fastLP;
     MultiChainBridge internal multiChainBridge;
 
     // ═══════════════════════════════════ Output ══════════════════════════════════════
 
-    string[] internal keys;
-    address[] internal addrs;
+    string internal contractsJson; // the "contracts" object of deployments/<chainId>.json, built by _rec
     string[] internal adminNotes; // admin roles left with the deployer or needing acceptAdmin()
 
     // ═══════════════════════════════════ Entry ═══════════════════════════════════════
@@ -226,6 +221,8 @@ contract Deploy is Script {
         console.log("admin   :", admin);
         console.log("treasury:", treasury);
         console.log("seed    :", seed);
+        console.log("");
+        console.log("=== Contracts ===");
 
         vm.startBroadcast(deployerKey);
         _deployTokens();
@@ -245,7 +242,7 @@ contract Deploy is Script {
         vm.stopBroadcast();
 
         _writeDeployment(startBlock, startTime);
-        _logSummary();
+        _logAdminNotes();
     }
 
     // ═══════════════════════════════════ Tokens ══════════════════════════════════════
@@ -255,13 +252,10 @@ contract Deploy is Script {
         // Deployer is admin + identity oracle during wiring; handed off in _handOffAdmin().
         gd = new GoodDollarToken(deployer, deployer, supply);
         _rec("GoodDollarToken", address(gd));
-        _rec("SwapGD", address(gd));
-        _rec("StableMockGD", address(gd));
 
         weth = vm.envOr("WETH_ADDRESS", address(0));
         if (weth == address(0)) {
             weth = address(new MockERC20("Wrapped Ether", "WETH", 18));
-            wethIsMock = true;
             if (seed) MockERC20(weth).mint(deployer, MOCK_WETH_MINT);
         }
         require(IERC20(weth).decimals() == 18, "Deploy: WETH must have 18 decimals");
@@ -269,18 +263,13 @@ contract Deploy is Script {
         usdc = vm.envOr("USDC_ADDRESS", address(0));
         if (usdc == address(0)) {
             usdc = address(new MockERC20("USD Coin", "USDC", 6));
-            usdcIsMock = true;
             if (seed) MockERC20(usdc).mint(deployer, MOCK_USDC_MINT);
         }
         // PegStabilityModule hardcodes a 1e12 USDC->gUSD scale factor.
         require(IERC20(usdc).decimals() == 6, "Deploy: USDC must have 6 decimals");
 
-        _rec("MockWETH", weth);
-        _rec("SwapWETH", weth);
-        _rec("StableMockWETH", weth);
-        _rec("MockUSDC", usdc);
-        _rec("SwapUSDC", usdc);
-        _rec("StableMockUSDC", usdc);
+        _rec("WETH", weth);
+        _rec("USDC", usdc);
     }
 
     // ═══════════════════════════════════ Core UBI ════════════════════════════════════
@@ -343,7 +332,6 @@ contract Deploy is Script {
         if (oracleKeeper != address(0)) swapOracle.setKeeper(oracleKeeper, true);
 
         _rec("GoodSwapRouter", address(router));
-        _rec("PoolManager", address(router)); // GoodSwapRouter is the pool registry
         _rec("SwapPoolGdWeth", address(poolGdWeth));
         _rec("SwapPoolGdUsdc", address(poolGdUsdc));
         _rec("SwapPoolWethUsdc", address(poolWethUsdc));
@@ -371,7 +359,7 @@ contract Deploy is Script {
         lendPool = new GoodLendPool(address(lendOracle), address(rateModel), treasury, deployer);
 
         // gTokens approve the pool for their underlying in their constructor.
-        gUSDC = new GoodLendToken(address(lendPool), usdc, "GoodLend USDC", "gUSDC");
+        GoodLendToken gUSDC = new GoodLendToken(address(lendPool), usdc, "GoodLend USDC", "gUSDC");
         gWETH = new GoodLendToken(address(lendPool), weth, "GoodLend WETH", "gWETH");
         gGD = new GoodLendToken(address(lendPool), address(gd), "GoodLend G$", "gGD");
         DebtToken dUSDC = new DebtToken(address(lendPool), usdc, "GoodLend Debt USDC", "dUSDC");
@@ -648,7 +636,7 @@ contract Deploy is Script {
         // UBIFeeHook needs a real Uniswap V4 PoolManager.
         address v4PoolManager = vm.envOr("UNISWAP_V4_POOL_MANAGER", address(0));
         if (v4PoolManager != address(0)) {
-            ubiFeeHook = new UBIFeeHook(v4PoolManager, address(gd), 3333, admin);
+            UBIFeeHook ubiFeeHook = new UBIFeeHook(v4PoolManager, address(gd), 3333, admin);
             _rec("UBIFeeHook", address(ubiFeeHook));
         }
 
@@ -746,8 +734,8 @@ contract Deploy is Script {
     // ═══════════════════════════════════ Helpers ═════════════════════════════════════
 
     function _rec(string memory key, address a) internal {
-        keys.push(key);
-        addrs.push(a);
+        contractsJson = vm.serializeAddress("contracts", key, a);
+        console.log(string.concat("  ", key, ": ", vm.toString(a)));
     }
 
     function _has(address token, uint256 amount) internal view returns (bool ok) {
@@ -756,10 +744,6 @@ contract Deploy is Script {
     }
 
     function _writeDeployment(uint256 startBlock, uint256 startTime) internal {
-        string memory contractsJson;
-        for (uint256 i = 0; i < keys.length; i++) {
-            contractsJson = vm.serializeAddress("contracts", keys[i], addrs[i]);
-        }
         string memory root = "deployment";
         vm.serializeUint(root, "chainId", block.chainid);
         vm.serializeAddress(root, "deployer", deployer);
@@ -776,12 +760,7 @@ contract Deploy is Script {
         console.log("Wrote", path);
     }
 
-    function _logSummary() internal view {
-        console.log("");
-        console.log("=== Contracts ===");
-        for (uint256 i = 0; i < keys.length; i++) {
-            console.log(string.concat("  ", keys[i], ": ", vm.toString(addrs[i])));
-        }
+    function _logAdminNotes() internal view {
         if (adminNotes.length > 0) {
             console.log("");
             console.log("=== Admin hand-off notes ===");

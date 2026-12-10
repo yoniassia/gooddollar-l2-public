@@ -50,8 +50,8 @@ contract Smoke is Script {
         require(vm.parseJsonUint(json, ".chainId") == block.chainid, "smoke: chainId mismatch");
 
         gd = GoodDollarToken(_a("GoodDollarToken"));
-        weth = IERC20(_a("MockWETH"));
-        usdc = IERC20(_a("MockUSDC"));
+        weth = IERC20(_a("WETH"));
+        usdc = IERC20(_a("USDC"));
 
         console.log("=== GoodDollar L2 smoke test ===");
         console.log("chainId:", block.chainid);
@@ -85,14 +85,14 @@ contract Smoke is Script {
         require(usdc.balanceOf(user) >= 3_000e6, "smoke: signer needs >= 3k USDC");
     }
 
-    /// 1. G$ fee split through the core UBIFeeSplitter: 33.33% lands in the UBI pool.
+    /// 1. G$ fee split through the core UBIFeeSplitter: its UBI share lands in the UBI pool.
     function _feeSplit() internal {
         UBIFeeSplitter splitter = UBIFeeSplitter(payable(_a("UBIFeeSplitter")));
         uint256 fee = 1_000e18;
         before = gd.ubiPool();
         gd.approve(address(splitter), fee);
         (uint256 ubiShare,,) = splitter.splitFee(fee, user);
-        require(ubiShare == (fee * 3333) / 10000, "fee split: wrong UBI share");
+        require(ubiShare == (fee * splitter.ubiBPS()) / 10000, "fee split: wrong UBI share");
         require(gd.ubiPool() == before + ubiShare, "fee split: UBI pool did not increase");
         _ok("UBIFeeSplitter.splitFee: UBI pool +", ubiShare);
     }
@@ -205,8 +205,8 @@ contract Smoke is Script {
         PegStabilityModule psm = PegStabilityModule(_a("PegStabilityModule"));
         IERC20 gusd = IERC20(_a("gUSD"));
         uint256 amount = 1_000e6;
-        uint256 fee = (amount * 1e12 * psm.feeBPS()) / 10000;
-        uint256 expected = amount * 1e12 - fee;
+        uint256 fee = (amount * psm.SCALE() * psm.feeBPS()) / psm.BPS();
+        uint256 expected = amount * psm.SCALE() - fee;
         before = gusd.balanceOf(user);
         usdc.approve(address(psm), amount);
         psm.swapUSDCForGUSD(amount);

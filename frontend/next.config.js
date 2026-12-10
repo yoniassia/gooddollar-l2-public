@@ -3,12 +3,27 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 })
 
-// Origins this build talks to, from its NEXT_PUBLIC_* config (see src/lib/network.ts).
-// An RPC origin also gets its WebSocket twin. The local devnet RPC is allowed
-// when no RPC URL is set, which is the default devnet build.
+const fs = require('fs')
+const path = require('path')
+
+// ─── Network (see src/lib/network.ts) ─────────────────────────────────────────
+// NEXT_PUBLIC_CHAIN_ID picks deployments/<chainId>.json, bundled as '@deployment'.
+const DEVNET_CHAIN_ID = '42069'
+const CHAIN_ID = process.env.NEXT_PUBLIC_CHAIN_ID || DEVNET_CHAIN_ID
+const DEPLOYMENT_FILE = path.join(__dirname, '..', 'deployments', `${CHAIN_ID}.json`)
+if (!fs.existsSync(DEPLOYMENT_FILE)) {
+  throw new Error(`next.config.js: ${DEPLOYMENT_FILE} not found. Deploy with script/Deploy.s.sol or set NEXT_PUBLIC_CHAIN_ID.`)
+}
+const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL || (CHAIN_ID === DEVNET_CHAIN_ID ? 'http://127.0.0.1:8545' : '')
+if (!RPC_URL) {
+  throw new Error(`next.config.js: chain ${CHAIN_ID} needs NEXT_PUBLIC_RPC_URL.`)
+}
+
+// Origins this build talks to (CSP connect-src). An RPC origin also gets its
+// WebSocket twin.
 function configuredOrigins() {
   const urls = [
-    process.env.NEXT_PUBLIC_RPC_URL || 'http://127.0.0.1:8545',
+    RPC_URL,
     process.env.NEXT_PUBLIC_INDEXER_URL,
     process.env.NEXT_PUBLIC_PREDICT_API_URL,
   ]
@@ -88,6 +103,9 @@ const securityHeaders = [
 ]
 
 const nextConfig = {
+  env: {
+    NEXT_PUBLIC_RPC_URL: RPC_URL,
+  },
   async headers() {
     return [
       {
@@ -107,6 +125,8 @@ const nextConfig = {
     ],
   },
   webpack: (config) => {
+    config.resolve.alias['@deployment'] = DEPLOYMENT_FILE
+
     // Bundle optimization for better caching and performance
     config.optimization.splitChunks = {
       ...config.optimization.splitChunks,

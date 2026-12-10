@@ -1,8 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { zeroAddress } from 'viem'
-import { CONTRACTS as DEPLOYED_CONTRACTS } from '@/lib/devnet'
+import { contractNameAt } from '@/lib/devnet'
 import { CHAIN_ID, RPC_URL, explorerLink } from '@/lib/network'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -11,13 +10,6 @@ const TESTERS = [
   { name: 'Tester Beta', role: 'Perps & Predictions', address: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC', color: '#f59e0b', emoji: '🟡' },
   { name: 'Tester Gamma', role: 'Stocks & Stress', address: '0x90F79bf6EB2c4f870365E785982E1f101E93b906', color: '#ef4444', emoji: '🔴' },
 ]
-
-// Reverse map: lowercase address → contract name, from the active deployment
-const CONTRACTS: Record<string, string> = Object.fromEntries(
-  Object.entries(DEPLOYED_CONTRACTS)
-    .filter(([, addr]) => addr !== zeroAddress)
-    .map(([name, addr]) => [addr.toLowerCase(), name])
-)
 
 const TESTER_ADDRS = new Set(TESTERS.map(t => t.address.toLowerCase()))
 
@@ -46,7 +38,7 @@ function shortenHash(hash: string): string {
 }
 
 function getContractName(addr: string): string {
-  return CONTRACTS[addr.toLowerCase()] || shortenHash(addr)
+  return contractNameAt(addr) || shortenHash(addr)
 }
 
 function getTesterInfo(addr: string) {
@@ -129,7 +121,7 @@ export default function ActivityPage() {
           const toAddr = tx.to?.toLowerCase() || ''
           
           // Count contract hits
-          const contractName = CONTRACTS[toAddr]
+          const contractName = contractNameAt(toAddr)
           if (contractName) {
             hits[contractName] = (hits[contractName] || 0) + 1
           }
@@ -154,7 +146,7 @@ export default function ActivityPage() {
             timestamp,
             status,
             gasUsed,
-            contractName: CONTRACTS[toAddr] || '',
+            contractName: contractNameAt(toAddr) || '',
           })
         }
       }

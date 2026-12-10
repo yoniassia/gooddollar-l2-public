@@ -14,9 +14,9 @@
 
 import { useMemo } from 'react'
 import { useReadContract, useReadContracts } from 'wagmi'
-import { zeroAddress } from 'viem'
 import { TestRegistryABI } from './abi'
 import { CONTRACTS } from './chain'
+import { contractNameAt } from './devnet'
 
 const REGISTRY = CONTRACTS.TestRegistry
 
@@ -53,16 +53,8 @@ export interface TesterStats {
   lastSeen: number
 }
 
-// ─── Contract name map (from the active deployment) ───────────────────────────
-
-const CONTRACT_NAMES: Record<string, string> = Object.fromEntries(
-  Object.entries(CONTRACTS)
-    .filter(([, addr]) => addr !== zeroAddress)
-    .map(([name, addr]) => [addr.toLowerCase(), name]),
-)
-
 export function contractName(addr: string): string {
-  return CONTRACT_NAMES[addr.toLowerCase()] ?? addr.slice(0, 6) + '…' + addr.slice(-4)
+  return contractNameAt(addr) ?? addr.slice(0, 6) + '…' + addr.slice(-4)
 }
 
 // ─── Hooks ────────────────────────────────────────────────────────────────────

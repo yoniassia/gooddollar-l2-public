@@ -8,7 +8,8 @@
 //   CHAIN_ID=<id> L2_RPC_URL=https://... OPERATOR_PRIVATE_KEY=0x... \
 //     EXPLORER_URL=https://... pm2 start ecosystem.config.js     # testnet / mainnet
 //
-// Any address variable already set in the environment wins over the file.
+// Each service gets only the address variables it reads; any variable already
+// set in the environment wins over the file.
 const fs = require('fs');
 const path = require('path');
 
@@ -46,16 +47,11 @@ function addresses(map) {
 
 // Services read the RPC URL and key under two names each; set both.
 const BASE_ENV = {
-  CHAIN_ID,
   L2_RPC_URL: RPC_URL,
   RPC_URL,
   OPERATOR_PRIVATE_KEY: OPERATOR_KEY,
   PRIVATE_KEY: OPERATOR_KEY,
   ...(process.env.EXPLORER_URL ? { EXPLORER_URL: process.env.EXPLORER_URL } : {}),
-  ...addresses({
-    GDT_ADDRESS: 'GoodDollarToken',
-    UBI_FEE_SPLITTER: 'UBIFeeSplitter',
-  }),
 };
 
 module.exports = {
@@ -68,8 +64,8 @@ module.exports = {
         ...addresses({
           SWAP_ORACLE_ADDRESS: 'SwapPriceOracle',
           GDOLLAR_ADDRESS: 'GoodDollarToken',
-          WETH_ADDRESS: 'MockWETH',
-          USDC_ADDRESS: 'MockUSDC',
+          WETH_ADDRESS: 'WETH',
+          USDC_ADDRESS: 'USDC',
         }),
         UPDATE_INTERVAL_MS: '60000',
       },
@@ -81,8 +77,6 @@ module.exports = {
       env: { ...BASE_ENV,
         ...addresses({
           PRICE_ORACLE_ADDRESS: 'StocksPriceOracle',
-          SYNTHETIC_FACTORY: 'SyntheticAssetFactory',
-          COLLATERAL_VAULT: 'CollateralVault',
         }),
       },
     },
@@ -119,7 +113,6 @@ module.exports = {
       cwd: __dirname,
       env: { ...BASE_ENV,
         ...addresses({
-          LEND_POOL: 'GoodLendPool',
           VAULT_FACTORY: 'VaultFactory',
         }),
       },
@@ -136,13 +129,13 @@ module.exports = {
       cwd: __dirname,
       env: { ...BASE_ENV,
         ...addresses({
-          PERP_ENGINE: 'PerpEngine',
-          LEND_POOL: 'GoodLendPool',
           GOODLEND_POOL: 'GoodLendPool',
           GOODLEND_ORACLE: 'GoodLendPriceOracle',
           VAULT_MANAGER: 'VaultManager',
+          COLLATERAL_REGISTRY: 'CollateralRegistry',
           GUSD: 'gUSD',
         }),
+        LEND_ASSETS: process.env.LEND_ASSETS || [addr('USDC'), addr('WETH')].filter(Boolean).join(','),
       },
     },
     {
@@ -158,7 +151,11 @@ module.exports = {
       env: { ...BASE_ENV,
         ...addresses({
           UBI_REVENUE_TRACKER: 'UBIRevenueTracker',
-          UBI_FEE_SPLITTER: 'UBIFeeSplitter',
+          PERP_ENGINE: 'PerpEngine',
+          MARKET_FACTORY: 'MarketFactory',
+          LEND_POOL: 'GoodLendPool',
+          VAULT_MANAGER: 'VaultManager',
+          SYNTHETIC_FACTORY: 'SyntheticAssetFactory',
           SWAP_POOL_GD_USDC: 'SwapPoolGdUsdc',
           SWAP_POOL_GD_WETH: 'SwapPoolGdWeth',
           SWAP_POOL_WETH_USDC: 'SwapPoolWethUsdc',

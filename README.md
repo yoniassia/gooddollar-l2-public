@@ -216,7 +216,7 @@ test/
 | Component | Status |
 |-----------|--------|
 | One-command deploy (`script/Deploy.s.sol` → `deployments/<chainId>.json`) | ✅ Ready, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| Frontend, SDK and backends read `deployments/<chainId>.json` | ✅ Ready |
+| Frontend, SDK and backend PM2 config read `deployments/<chainId>.json` | ✅ Ready (some services still carry devnet fallback addresses and dev keys: set every variable on real networks) |
 | OP Stack rollup with official contracts via op-deployer ([infra/op-stack](infra/op-stack/README.md)) | 🚧 Written, not yet run end to end |
 | L1↔L2 Bridge (G$, ETH, USDC) | ✅ Contracts done |
 | Token economics simulation + visualizations | ✅ Complete |

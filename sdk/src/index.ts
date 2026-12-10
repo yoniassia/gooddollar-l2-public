@@ -32,7 +32,6 @@ export {
   CONTRACT_NAMES,
   DEFAULT_CHAIN_ID,
   getAddresses,
-  getChainConfig,
   type Addresses,
   type ChainConfig,
   type ContractName,

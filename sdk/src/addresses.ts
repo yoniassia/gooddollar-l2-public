@@ -5,7 +5,7 @@
  * script/Deploy.s.sol), copied into ./deployments.ts by
  * `npm run sync-deployments`.
  */
-import type { Address } from 'viem'
+import { zeroAddress, type Address } from 'viem'
 import { DEPLOYMENTS } from './deployments'
 
 /** Contracts the SDK talks to. */
@@ -22,8 +22,10 @@ export const CONTRACT_NAMES = [
 export type ContractName = (typeof CONTRACT_NAMES)[number]
 export type Addresses = Record<ContractName, Address>
 
-/** SDK names that differ from the deployment file's key. */
+/** SDK names (kept for compatibility) that differ from the deployment file's key. */
 const DEPLOYMENT_KEY: Partial<Record<ContractName, string>> = {
+  MockUSDC: 'USDC',
+  MockWETH: 'WETH',
   PriceOracle: 'PerpPriceOracle',
 }
 
@@ -51,15 +53,9 @@ export function getAddresses(chainId: number = DEFAULT_CHAIN_ID): Addresses {
         `Known chains: ${Object.keys(DEPLOYMENTS).join(', ') || 'none'}. Pass \`addresses\` to GoodDollarSDK instead.`,
     )
   }
-  const zero = '0x0000000000000000000000000000000000000000' as Address
   return Object.fromEntries(
-    CONTRACT_NAMES.map((name) => [name, (deployment.contracts[DEPLOYMENT_KEY[name] ?? name] ?? zero) as Address]),
+    CONTRACT_NAMES.map((name) => [name, deployment.contracts[DEPLOYMENT_KEY[name] ?? name] ?? zeroAddress]),
   ) as Addresses
-}
-
-/** Chain settings for a known chain. */
-export function getChainConfig(chainId: number = DEFAULT_CHAIN_ID): ChainConfig | undefined {
-  return CHAINS[chainId]
 }
 
 /** Addresses on the default chain (the local devnet). */

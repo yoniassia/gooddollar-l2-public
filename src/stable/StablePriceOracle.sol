@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
+import {IPriceOracle} from "./interfaces/IGoodStable.sol";
+
 /**
  * @title StablePriceOracle
  * @notice Admin-set, per-ilk USD price feed for GoodStable's VaultManager.
  *
- * @dev src/ has no contract implementing the `IPriceOracle.getPrice(bytes32 ilk)`
- *      interface that VaultManager expects (src/stable/interfaces/IGoodStable.sol);
- *      the tests use an inline MockOracle and the old devnet used a script-side
- *      mock. This is the deploy-time stand-in: prices are 18-decimal USD per
- *      whole collateral token, keyed by ilk (bytes32("ETH"), bytes32("USDC"),
- *      bytes32("GD")). Replace with a Chainlink-backed adapter before mainnet.
+ * @dev Prices are 18-decimal USD per whole collateral token, keyed by ilk
+ *      (bytes32("ETH"), bytes32("USDC"), bytes32("GD")). Admin-set: replace with
+ *      a Chainlink- or Pyth-backed adapter before mainnet.
  */
-contract StablePriceOracle {
+contract StablePriceOracle is IPriceOracle {
     address public admin;
     mapping(bytes32 => uint256) public prices;
 

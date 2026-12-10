@@ -64,6 +64,7 @@ export default function AgentDetailPage() {
   const address = params?.address as string | undefined
 
   const { profile, stats, protocolBreakdown, isLoading } = useAgentDetail(address)
+  const explorerUrl = address ? explorerLink('address', address) : undefined
 
   if (isLoading) {
     return (
@@ -203,10 +204,10 @@ export default function AgentDetailPage() {
       </div>
 
       {/* Explorer Link (only when the network has an explorer) */}
-      {address && explorerLink('address', address) && (
+      {explorerUrl && (
         <div className="text-center text-xs text-gray-500">
           <a
-            href={explorerLink('address', address)}
+            href={explorerUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="text-goodgreen hover:underline"

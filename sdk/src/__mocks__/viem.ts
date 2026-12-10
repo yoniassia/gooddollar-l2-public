@@ -10,6 +10,8 @@ export const createWalletClient = jest.fn(() => ({
 }))
 
 export const http = jest.fn((url: string) => ({ url }))
+export const defineChain = <T>(chain: T) => chain
+export const zeroAddress = '0x0000000000000000000000000000000000000000'
 
 export const parseEther = (val: string) => BigInt(Math.round(parseFloat(val) * 1e18))
 export const formatEther = (val: bigint) => (Number(val) / 1e18).toString()

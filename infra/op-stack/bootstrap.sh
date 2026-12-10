@@ -6,7 +6,8 @@
 #   ./bootstrap.sh sepolia    # L1 = Sepolia; needs funded keys in .env
 #
 # Needs: op-deployer on PATH (or OP_DEPLOYER=/path/to/op-deployer), python3,
-# openssl. Reads .env (copy .env.example). Writes generated/<network>/.
+# openssl. Reads .env (copy .env.example). Writes generated/<network>/ and sets
+# NETWORK and DISPUTE_GAME_FACTORY_ADDRESS in .env.
 #
 # Re-running is safe: op-deployer keeps its state in generated/<network>/ and
 # only deploys what is missing.
@@ -104,5 +105,15 @@ PY
 # 4. Engine API secret shared by op-geth and op-node.
 [ -f generated/jwt.txt ] || openssl rand -hex 32 > generated/jwt.txt
 
-echo "Done. Wrote $OUT/{genesis.json,rollup.json,l1-addresses.json,addresses.env}."
-echo "Copy DISPUTE_GAME_FACTORY_ADDRESS from $OUT/addresses.env into .env, then: docker compose up -d"
+# 5. Point .env at this network so docker compose mounts its files and the
+#    proposer finds the DisputeGameFactory.
+set_env() {
+  if grep -q "^$1=" .env; then sed -i.bak "s|^$1=.*|$1=$2|" .env && rm -f .env.bak; else echo "$1=$2" >> .env; fi
+}
+set_env NETWORK "$NETWORK"
+dgf=$(sed -n 's/^DISPUTE_GAME_FACTORY_ADDRESS=//p' "$OUT/addresses.env")
+[ -n "$dgf" ] || { echo "No DisputeGameFactory in $OUT/l1-addresses.json" >&2; exit 1; }
+set_env DISPUTE_GAME_FACTORY_ADDRESS "$dgf"
+
+echo "Done. Wrote $OUT/{genesis.json,rollup.json,l1-addresses.json,addresses.env} and updated .env."
+echo "Next: docker compose up -d"

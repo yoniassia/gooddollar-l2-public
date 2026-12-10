@@ -117,7 +117,7 @@ services:
       - op-proposer
       - --l1-eth-rpc=${OP_L1_RPC}
       - --rollup-rpc=http://op-node:7545
-      - --game-factory-address=${DISPUTE_GAME_FACTORY_ADDRESS:?run bootstrap.sh and copy DISPUTE_GAME_FACTORY_ADDRESS into .env}
+      - --game-factory-address=${DISPUTE_GAME_FACTORY_ADDRESS:?run bootstrap.sh first: it sets DISPUTE_GAME_FACTORY_ADDRESS in .env}
       - --game-type=${GAME_TYPE:-1}
       - --proposal-interval=${PROPOSAL_INTERVAL:-1h}
       - --private-key=${PROPOSER_PRIVATE_KEY:?set PROPOSER_PRIVATE_KEY in .env}

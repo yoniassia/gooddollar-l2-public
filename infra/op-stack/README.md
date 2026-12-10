@@ -27,8 +27,7 @@ cd infra/op-stack
 cp .env.example .env              # devnet defaults use Anvil's public dev keys
 # set OP_*_IMAGE in .env to versions that match your op-deployer release
 docker compose --profile devnet up -d l1
-./bootstrap.sh devnet
-# copy DISPUTE_GAME_FACTORY_ADDRESS from generated/devnet/addresses.env into .env
+./bootstrap.sh devnet             # also sets NETWORK and DISPUTE_GAME_FACTORY_ADDRESS in .env
 docker compose --profile devnet up -d
 cast block-number --rpc-url http://localhost:9545   # L2 blocks should advance
 
@@ -52,7 +51,11 @@ What you need first:
    beacon API (`OP_L1_BEACON`, with `OP_L1_BEACON_IGNORE=false`), for example from
    Alchemy or Infura. Use `BATCHER_DA_TYPE=blobs`. Set `SEQUENCER_L1_CONFS=4`
    and `VERIFIER_L1_CONFS=4` against reorgs.
-5. **A server** for the sequencer stack (4+ vCPU, 16 GB RAM, 500 GB+ SSD for an
+5. **Cadence.** The `.env.example` values are for the devnet. On Sepolia set
+   `PROPOSAL_INTERVAL=1h` and `BATCHER_MAX_CHANNEL_DURATION` to a few hundred
+   L1 blocks (300 is about an hour; at most ~1500), so the batcher fills blobs
+   instead of posting every 12 seconds.
+6. **A server** for the sequencer stack (4+ vCPU, 16 GB RAM, 500 GB+ SSD for an
    archive op-geth), plus DNS for a public RPC and explorer.
 
 Then: `./bootstrap.sh sepolia`, `docker compose up -d`, and deploy the protocol

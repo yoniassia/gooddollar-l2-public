@@ -1,77 +1,53 @@
 /**
  * Contract addresses and ABIs for the active network.
  *
- * Addresses come from deployments/<chainId>.json (see ./network.ts), so this
- * file no longer hardcodes any chain. All frontend data modules import
- * addresses and ABIs from here.
+ * Addresses come from deployments/<chainId>.json (see ./network.ts). All
+ * frontend data modules import addresses and ABIs from here.
  */
 
 import { zeroAddress } from 'viem'
-import { CHAIN_ID, RPC_URL, EXPLORER_URL, DEPLOYMENT } from './network'
-
-/** @deprecated Use CHAIN_ID / RPC_URL / EXPLORER_URL from './network'. */
-export const DEVNET_CHAIN_ID: number = CHAIN_ID
-/** @deprecated Use RPC_URL from './network'. */
-export const DEVNET_RPC_URL: string = RPC_URL
-/** @deprecated Use EXPLORER_URL from './network'. */
-export const DEVNET_EXPLORER_URL: string = EXPLORER_URL
+import type deployment from '@deployment'
+import { DEPLOYMENT } from './network'
 
 // ─── Contract addresses ───────────────────────────────────────────────────────
 
-/**
- * Every contract key the frontend reads. Script/Deploy.s.sol writes these
- * names into deployments/<chainId>.json. Token aliases (SwapGD, StableMockGD,
- * MockWETH, SwapWETH, ...) point at the single G$ / WETH / USDC deployment.
- */
-export const CONTRACT_NAMES = [
-  // Core
-  'GoodDollarToken', 'UBIClaimV2', 'UBIFeeSplitter', 'LiFiBridgeAggregator',
-  'ValidatorStaking', 'UBIFeeHook', 'MarketFactory', 'ConditionalTokens',
-  'OptimisticResolver', 'FastWithdrawalLP', 'MultiChainBridge', 'SwapPriceOracle',
-  // GoodLend
-  'GoodLendPool', 'GoodLendPriceOracle', 'GoodLendInterestRateModel',
-  'MockUSDC', 'MockWETH', 'gUSDC', 'gWETH', 'debtUSDC', 'debtWETH',
-  // GoodSwap
-  'PoolManager', 'GoodSwapRouter', 'SwapPoolGdWeth', 'SwapPoolGdUsdc',
-  'SwapPoolWethUsdc', 'SwapGD', 'SwapWETH', 'SwapUSDC',
-  // GoodPerps
-  'PerpEngine', 'MarginVault', 'FundingRate', 'PerpPriceOracle',
-  // GoodStocks
-  'StocksPriceOracle', 'CollateralVault', 'SyntheticAssetFactory',
-  'sAAPL', 'sTSLA', 'sNVDA', 'sMSFT', 'sAMZN', 'sGOOGL', 'sMETA', 'sJPM',
-  'sV', 'sDIS', 'sNFLX', 'sAMD',
-  // Governance
-  'VoteEscrowedGD', 'GoodDAO', 'GoodTimelock',
-  // GoodStable
-  'gUSD', 'VaultManager', 'CollateralRegistry', 'StabilityPool',
-  'PegStabilityModule', 'StablePriceOracle', 'StableFeeSplitter',
-  'StableMockWETH', 'StableMockUSDC', 'StableMockGD',
-  // Analytics, yield, agents, QA
-  'UBIRevenueTracker', 'VaultFactory', 'ETHLendingVault', 'GUSDStabilityVault',
-  'GDLendingVault', 'AgentRegistry', 'TestRegistry',
-] as const
+/** Older names the frontend still uses for the one G$, WETH and USDC deployment. */
+const ALIASES = {
+  SwapGD: 'GoodDollarToken',
+  StableMockGD: 'GoodDollarToken',
+  MockWETH: 'WETH',
+  SwapWETH: 'WETH',
+  StableMockWETH: 'WETH',
+  MockUSDC: 'USDC',
+  SwapUSDC: 'USDC',
+  StableMockUSDC: 'USDC',
+} as const
 
-export type ContractName = (typeof CONTRACT_NAMES)[number]
+/** Names script/Deploy.s.sol writes (typed from the devnet deployment), plus the aliases above. */
+export type ContractName = keyof typeof deployment.contracts | keyof typeof ALIASES
 
-/** Names this network's deployment doesn't include (their address is the zero address). */
-export const MISSING_CONTRACTS: ContractName[] = CONTRACT_NAMES.filter(
-  (name) => !DEPLOYMENT.contracts[name],
-)
+const deployed = DEPLOYMENT.contracts as Record<string, `0x${string}`>
+const addressOf = (name: string): `0x${string}` =>
+  deployed[ALIASES[name as keyof typeof ALIASES] ?? name] ?? zeroAddress
 
-/** Addresses for the active network; a contract the deployment lacks maps to zeroAddress. */
-export const CONTRACTS = Object.fromEntries(
-  CONTRACT_NAMES.map((name) => [name, (DEPLOYMENT.contracts[name] ?? zeroAddress) as `0x${string}`]),
-) as Record<ContractName, `0x${string}`>
+/** Addresses for the active network; a contract this deployment lacks reads as zeroAddress. */
+export const CONTRACTS = new Proxy({} as Record<ContractName, `0x${string}`>, {
+  get: (_, name) => (typeof name === 'string' ? addressOf(name) : undefined),
+})
 
 /** True when the active deployment includes this contract. */
 export function isDeployed(name: ContractName): boolean {
   return CONTRACTS[name] !== zeroAddress
 }
 
-/**
- * @deprecated Use CONTRACTS instead. Kept for backward compatibility.
- */
-export const DEVNET_CONTRACTS = CONTRACTS
+const NAME_BY_ADDRESS: Record<string, string> = Object.fromEntries(
+  Object.entries(deployed).map(([name, address]) => [address.toLowerCase(), name]),
+)
+
+/** Deployment name of a contract address (any case), or undefined if it isn't one of ours. */
+export function contractNameAt(address: string): string | undefined {
+  return NAME_BY_ADDRESS[address.toLowerCase()]
+}
 
 // ─── ABIs ─────────────────────────────────────────────────────────────────────
 // Re-exported from abi.ts so all consumers can import both addresses and ABIs

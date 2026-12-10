@@ -14,6 +14,7 @@ interface TxStatusProps {
 
 export function TxStatus({ hash, isPending, isSuccess, isError, error, onClose }: TxStatusProps) {
   if (!isPending && !isSuccess && !isError) return null
+  const txUrl = hash ? explorerLink('tx', hash) : undefined
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
@@ -38,9 +39,9 @@ export function TxStatus({ hash, isPending, isSuccess, isError, error, onClose }
             </div>
             <h3 className="text-lg font-semibold text-white mb-2">Swap Successful!</h3>
             <p className="text-sm text-goodgreen mb-3">Your swap was completed and UBI was funded.</p>
-            {hash && explorerLink('tx', hash) && (
+            {txUrl && (
               <a
-                href={explorerLink('tx', hash)}
+                href={txUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs text-goodgreen/70 hover:text-goodgreen underline"

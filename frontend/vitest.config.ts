@@ -13,6 +13,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@deployment': path.resolve(__dirname, '../deployments/42069.json'),
     },
   },
 })
